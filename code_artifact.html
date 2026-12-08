@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>중학교 교육과정 통계자료 자동 취합 시스템</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS (XLSX / XLSM 파싱 및 생성 + CDN 폴백) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';"></script>
+  <!-- Google Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              50: '#f0f4f8',
+              100: '#d9e2ec',
+              200: '#bcccdc',
+              300: '#9fb3c8',
+              400: '#829ab1',
+              500: '#627d98',
+              600: '#486581',
+              700: '#334e68',
+              800: '#243b53',
+              900: '#102a43',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* 커스텀 스크롤바 및 고정 테이블 스타일 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* 통계자료 서식 다단 고정 헤더 스타일 */
+    .stats-table {
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .stats-table th,
+    .stats-table td {
+      border-right: 1px solid #cbd5e1;
+      border-bottom: 1px solid #cbd5e1;
+      white-space: nowrap;
+    }
+    .stats-table thead tr:first-child th {
+      border-top: 1px solid #94a3b8;
+    }
+    .stats-table th:first-child,
+    .stats-table td:first-child {
+      border-left: 1px solid #94a3b8;
+    }
+
+    /* 다단 헤더 Sticky Y 위치 (각 행 높이 28px 기준) */
+    .thead-r1 th { position: sticky; top: 0px; z-index: 25; height: 28px; }
+    .thead-r2 th { position: sticky; top: 28px; z-index: 24; height: 28px; }
+    .thead-r3 th { position: sticky; top: 56px; z-index: 23; height: 28px; }
+    .thead-r4 th { position: sticky; top: 84px; z-index: 22; height: 28px; }
+    .thead-r5 th { position: sticky; top: 112px; z-index: 21; height: 28px; }
+
+    /* 좌측 핵심 열(연번, 교육지원청, 설립유형, 학교유형, 학교명) 가로 고정 */
+    .sticky-col-1 { position: sticky; left: 0px; z-index: 15; }
+    .sticky-col-2 { position: sticky; left: 44px; z-index: 15; }
+    .sticky-col-3 { position: sticky; left: 114px; z-index: 15; }
+    .sticky-col-4 { position: sticky; left: 170px; z-index: 15; }
+    .sticky-col-5 { position: sticky; left: 248px; z-index: 15; box-shadow: 2px 0 5px -2px rgba(15, 23, 42, 0.12); }
+
+    /* 헤더의 좌측 고정 열 z-index 상향 */
+    thead .sticky-col-1,
+    thead .sticky-col-2,
+    thead .sticky-col-3,
+    thead .sticky-col-4,
+    thead .sticky-col-5 {
+      z-index: 35 !important;
+    }
+
+    /* 드롭존 애니메이션 */
+    .drop-active {
+      border-color: #2563eb !important;
+      background-color: #eff6ff !important;
+      transform: scale(1.005);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- 상단 네비게이션 헤더 -->
+  <header class="bg-navy-900 text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="bg-blue-500/20 border border-blue-400/30 p-2 rounded-xl">
+          <svg class="w-6 h-6 text-blue-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight">중학교 교육과정 통계자료 자동 취합 시스템</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+              100% 브라우저 로컬 처리
+            </span>
+          </div>
+          <p class="text-xs text-navy-200 hidden md:block">학교별 교육과정 편제표(.xlsm/.xlsx) 일괄 파싱 → 중학교 통계자료(서식) 자동 생성</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="btnSampleDemo" type="button" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-navy-800 hover:bg-navy-700 text-navy-100 border border-navy-600 transition flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <span>가상 샘플 체험</span>
+        </button>
+        <button id="btnGuideModal" type="button" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-navy-800 hover:bg-navy-700 text-navy-100 border border-navy-600 transition flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-blue-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="hidden sm:inline">추출 기준 안내</span>
+        </button>
+        <button id="btnDownloadExcel" type="button" disabled class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-600 disabled:text-slate-300 disabled:cursor-not-allowed text-white shadow-sm transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>통계자료 엑셀 다운로드</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 컨테이너 -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 1. 파일 업로드 & 서식 설정 패널 -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- 좌측: 학교별 편제표 다중 업로드 영역 (8칸) -->
+      <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-navy-800 text-white text-xs font-bold flex items-center justify-center">1</span>
+            <h2 class="text-base font-bold text-slate-900">학교별 교육과정 편제표 일괄 업로드 (.xlsm / .xlsx)</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-slate-500">외부 전송 없이 PC 브라우저 내에서 즉시 분석됩니다</span>
+            <button id="btnClearAll" type="button" class="hidden px-2.5 py-1 rounded-lg text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition">
+              전체 초기화
+            </button>
+          </div>
+        </div>
+
+        <div id="schoolDropZone" class="border-2 border-dashed border-slate-300 hover:border-blue-500 bg-slate-50/70 hover:bg-blue-50/40 rounded-xl p-6 text-center cursor-pointer transition-all duration-150 flex flex-col items-center justify-center min-h-[155px]">
+          <input id="schoolFileInput" type="file" multiple accept=".xlsx,.xlsm,.xls" class="hidden" />
+          <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mb-3">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+          </div>
+          <p class="text-sm sm:text-base font-semibold text-slate-800">
+            여기로 <span class="text-blue-600 underline">100여 개 학교 편제표 파일</span>을 드래그하거나 클릭하여 선택하세요
+          </p>
+          <p class="text-xs text-slate-500 mt-1">
+            각 파일의 <strong class="text-slate-700">'기초입력'</strong> 및 <strong class="text-slate-700">'1학년'</strong> 시트만 자동으로 읽어 가나다순 정렬 및 통계 산출
+          </p>
+        </div>
+
+        <!-- 진행률 바 (처리 중 및 완료 시 표시) -->
+        <div id="progressContainer" class="hidden mt-4 bg-slate-50 rounded-xl p-3.5 border border-slate-200">
+          <div class="flex items-center justify-between text-xs font-medium mb-1.5">
+            <span id="progressStatusText" class="text-navy-800 flex items-center gap-1.5">
+              <svg class="w-4 h-4 animate-spin text-blue-600" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+              </svg>
+              파일 분석 준비 중...
+            </span>
+            <span id="progressCountText" class="text-slate-600 font-semibold">0 / 0 (0%)</span>
+          </div>
+          <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+            <div id="progressBar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 우측: 출력 서식 및 일괄 설정 옵션 (4칸) -->
+      <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between space-y-4">
+        <div>
+          <div class="flex items-center gap-2 mb-3">
+            <span class="w-6 h-6 rounded-full bg-navy-800 text-white text-xs font-bold flex items-center justify-center">2</span>
+            <h2 class="text-base font-bold text-slate-900">출력 서식 및 기본값 설정</h2>
+          </div>
+
+          <!-- 선택 사항: 원본 서식 파일 업로드 -->
+          <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-semibold text-slate-700">원본 서식 파일 연동 (선택 사항)</span>
+              <span id="templateBadge" class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-200 text-slate-700">내장 표준서식 사용</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mb-2.5 leading-relaxed">
+              보유하신 <code class="bg-white px-1 py-0.5 rounded border border-slate-200 text-slate-700">중학교 통계자료(서식).xlsx</code>를 등록하면 원본 시트 서식을 유지한 채 데이터를 채워 내보냅니다.
+            </p>
+            <div class="flex items-center gap-2">
+              <label for="templateFileInput" class="flex-1 cursor-pointer px-3 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-xs font-medium text-slate-700 text-center transition truncate">
+                <span id="templateFileName">서식 파일 선택 (미등록 시 자동 생성)</span>
+              </label>
+              <input id="templateFileInput" type="file" accept=".xlsx,.xlsm" class="hidden" />
+              <button id="btnClearTemplate" type="button" class="hidden px-2.5 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-xs font-medium text-slate-700" title="서식 파일 해제">
+                해제
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 일괄 설정 및 파일명 옵션 -->
+        <div class="space-y-2.5 pt-1">
+          <div class="flex items-center justify-between gap-2">
+            <label for="bulkSchoolType" class="text-xs font-semibold text-slate-700">학교유형 일괄 적용</label>
+            <div class="flex items-center gap-1.5">
+              <select id="bulkSchoolType" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="일반중">일반중 (기본)</option>
+                <option value="각종중">각종중</option>
+                <option value="특성화중">특성화중</option>
+              </select>
+              <button id="btnApplyBulkType" type="button" class="px-2.5 py-1.5 rounded-lg bg-navy-800 hover:bg-navy-700 text-white text-xs font-medium transition">
+                전체 적용
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <label for="exportFileName" class="text-xs font-semibold text-slate-700">저장 파일명</label>
+            <input id="exportFileName" type="text" value="중학교_통계자료_취합결과.xlsx" class="w-52 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 통계 요약 대시보드 카드 -->
+    <section id="summarySection" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+      <!-- 카드 1: 총 처리 학교 수 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500">취합 완료 학교</span>
+          <span class="p-1.5 rounded-lg bg-blue-50 text-blue-600">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-1.5">
+          <span id="statTotalSchools" class="text-2xl font-bold text-slate-900">0</span>
+          <span class="text-xs text-slate-500">개교</span>
+        </div>
+        <p id="statWarningCount" class="text-[11px] text-slate-500 mt-1">검수 필요: 0개교</p>
+      </div>
+
+      <!-- 카드 2: 설립유형 현황 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500">설립유형 현황</span>
+          <span class="p-1.5 rounded-lg bg-indigo-50 text-indigo-600">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z"/></svg>
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2 text-sm font-bold text-slate-900">
+          <span>공립 <strong id="statPublic" class="text-indigo-600 text-lg">0</strong></span>
+          <span class="text-slate-300">|</span>
+          <span>사립 <strong id="statPrivate" class="text-slate-800 text-lg">0</strong></span>
+          <span class="text-slate-300">|</span>
+          <span>국립 <strong id="statNational" class="text-slate-600 text-base">0</strong></span>
+        </div>
+        <p id="statSchoolTypes" class="text-[11px] text-slate-500 mt-1">일반 0 · 각종 0 · 특성화 0</p>
+      </div>
+
+      <!-- 카드 3: 자유학기 운영시기 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500">자유학기 운영시기</span>
+          <span class="p-1.5 rounded-lg bg-amber-50 text-amber-600">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2 text-sm font-bold text-slate-900">
+          <span>1학기 <strong id="statFreeSem1" class="text-amber-600 text-lg">0</strong></span>
+          <span class="text-slate-300">|</span>
+          <span>2학기 <strong id="statFreeSem2" class="text-blue-600 text-lg">0</strong></span>
+        </div>
+        <p id="statFreeSemRatio" class="text-[11px] text-slate-500 mt-1">1학기 0.0% / 2학기 0.0%</p>
+      </div>
+
+      <!-- 카드 4: 학교자율시간 편성 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500">학교자율시간 평균</span>
+          <span class="p-1.5 rounded-lg bg-emerald-50 text-emerald-600">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-1.5">
+          <span id="statAutoHoursAvg" class="text-2xl font-bold text-emerald-700">0.0</span>
+          <span class="text-xs text-slate-500">시간 (평균 <span id="statAutoSubjAvg">0.0</span>과목)</span>
+        </div>
+        <p id="statAutoSemDist" class="text-[11px] text-slate-500 mt-1 truncate">1-1:0 | 1-2:0 | 2-1:0 | 2-2:0 | 3-1:0 | 3-2:0</p>
+      </div>
+
+      <!-- 카드 5: 선택과목 개설 현황 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500">선택과목 개설교</span>
+          <span class="p-1.5 rounded-lg bg-purple-50 text-purple-600">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2 text-xs font-bold text-slate-800">
+          <span>한문 <strong id="statElecHanmun" class="text-purple-700 text-base">0</strong></span>
+          <span>진로 <strong id="statElecCareer" class="text-slate-800 text-base">0</strong></span>
+          <span>보건 <strong id="statElecHealth" class="text-slate-800 text-base">0</strong></span>
+        </div>
+        <p id="statElecOthers" class="text-[11px] text-slate-500 mt-1 truncate">환경 0 · 중국어 0 · 일본어 0 · 기타 0</p>
+      </div>
+
+      <!-- 카드 6: 학교스포츠클럽 평균 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500">스포츠클럽 평균</span>
+          <span class="p-1.5 rounded-lg bg-cyan-50 text-cyan-600">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-1.5">
+          <span id="statSportsAvg" class="text-2xl font-bold text-cyan-700">0.0</span>
+          <span class="text-xs text-slate-500">시간 (창체+교과)</span>
+        </div>
+        <p id="statChangcheAvg" class="text-[11px] text-slate-500 mt-1">창체 전체 평균: 0.0시간</p>
+      </div>
+    </section>
+
+    <!-- 3. 검수 로그 패널 (접이식) -->
+    <section id="logSection" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+          <h3 class="text-xs sm:text-sm font-bold text-slate-800">파일 파싱 및 데이터 정합성 검수 리포트</h3>
+          <span id="logBadgeCount" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">0건</span>
+        </div>
+        <button id="btnToggleLog" type="button" class="text-xs font-medium text-slate-600 hover:text-slate-900">접기/펼치기</button>
+      </div>
+      <div id="logBody" class="p-4 max-h-44 overflow-y-auto space-y-1.5 text-xs font-mono bg-slate-900 text-slate-200"></div>
+    </section>
+
+    <!-- 4. 중학교 통계자료(서식) 실시간 미리보기 및 인라인 편집 테이블 -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden">
+      <!-- 테이블 상단 툴바 -->
+      <div class="p-4 sm:px-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-white">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-navy-800 text-white text-xs font-bold flex items-center justify-center">3</span>
+            <h2 class="text-base font-bold text-slate-900">중학교 통계자료(서식) 미리보기 및 검수·수정</h2>
+          </div>
+          <span class="text-xs px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-medium border border-blue-200">
+            가나다순 자동 정렬됨
+          </span>
+        </div>
+
+        <!-- 검색, 필터, 정렬 버튼 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative">
+            <input id="searchInput" type="text" placeholder="학교명, 지원청, 과목 검색..." class="pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 text-xs w-48 sm:w-56 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </div>
+
+          <select id="filterSelect" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="ALL">전체 학교 보기</option>
+            <option value="WARN">검수 경고만 보기</option>
+            <option value="PUBLIC">공립만 보기</option>
+            <option value="PRIVATE">사립만 보기</option>
+            <option value="SEM1">자유학기 1학기</option>
+            <option value="SEM2">자유학기 2학기</option>
+          </select>
+
+          <button id="btnSortToggle" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 flex items-center gap-1 transition">
+            <svg class="w-3.5 h-3.5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
+            </svg>
+            <span id="sortLabel">학교명 가나다순 (▲)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 가로/세로 스크롤 가능한 다단 서식 테이블 컨테이너 -->
+      <div class="overflow-auto max-h-[600px] relative bg-white">
+        <table class="stats-table w-full text-xs text-center">
+          <thead>
+            <!-- 1단 헤더 (Excel 3행) -->
+            <tr class="thead-r1 bg-navy-900 text-white font-bold">
+              <th rowspan="5" class="sticky-col-1 bg-navy-900 min-w-[44px] px-1">연번</th>
+              <th rowspan="5" class="sticky-col-2 bg-navy-900 min-w-[70px] px-1.5">교육<br/>지원청</th>
+              <th rowspan="5" class="sticky-col-3 bg-navy-900 min-w-[56px] px-1">설립<br/>유형</th>
+              <th rowspan="5" class="sticky-col-4 bg-navy-900 min-w-[78px] px-1">학교<br/>유형</th>
+              <th rowspan="5" class="sticky-col-5 bg-navy-900 min-w-[130px] px-2">학교명</th>
+              <th colspan="2" rowspan="2" class="bg-navy-800 px-2">자유학기</th>
+              <th colspan="18" class="bg-emerald-900 text-emerald-100 px-2">학교자율시간</th>
+              <th colspan="9" class="bg-navy-800 px-2">선택과목(한문)</th>
+              <th colspan="8" class="bg-navy-800 px-2">선택과목 개설 현황</th>
+              <th colspan="3" rowspan="2" class="bg-navy-800 px-2">학교스포츠클럽</th>
+              <th rowspan="5" class="bg-navy-900 min-w-[68px] px-1.5">창체<br/>전체<br/>시수</th>
+              <th rowspan="5" class="bg-slate-800 min-w-[90px] px-2">검수 상태</th>
+              <th rowspan="5" class="bg-slate-800 min-w-[52px] px-1">관리</th>
+            </tr>
+            <!-- 2단 헤더 (Excel 4행) -->
+            <tr class="thead-r2 bg-navy-700 text-white font-semibold">
+              <th colspan="7" class="bg-emerald-800 text-emerald-50">적용 학기 (기초입력)</th>
+              <th rowspan="4" class="bg-emerald-800 text-emerald-50 min-w-[48px] px-1">과목<br/>수</th>
+              <th rowspan="4" class="bg-emerald-800 text-emerald-50 min-w-[52px] px-1">전체<br/>시수</th>
+              <th colspan="3" class="bg-emerald-800 text-emerald-50">과목 1</th>
+              <th colspan="3" class="bg-emerald-800 text-emerald-50">과목 2</th>
+              <th colspan="3" class="bg-emerald-800 text-emerald-50">과목 3</th>
+              <th rowspan="4" class="bg-navy-700 min-w-[48px] px-1">과목명:<br/>한문</th>
+              <th colspan="6" class="bg-navy-700">운영 학기 및 시수</th>
+              <th rowspan="4" class="bg-navy-700 min-w-[50px] px-1">합계<br/>시수</th>
+              <th rowspan="4" class="bg-navy-700 min-w-[56px] px-1">편성<br/>평균<br/>시수</th>
+              <th rowspan="4" class="bg-navy-700 min-w-[44px] px-1">한문</th>
+              <th rowspan="4" class="bg-navy-700 min-w-[44px] px-1">환경</th>
+              <th rowspan="4" class="bg-navy-700 min-w-[48px] px-1">중국어</th>
+              <th rowspan="4" class="bg-navy-700 min-w-[48px] px-1">일본어</th>
+              <th rowspan="4" class="bg-navy-700 min-w-[44px] px-1">보건</th>
+              <th rowspan="4" class="bg-navy-700 min-w-[58px] px-1">진로와<br/>직업</th>
+              <th rowspan="4" class="bg-navy-700 min-w-[44px] px-1">기타</th>
+              <th rowspan="4" class="bg-navy-700 min-w-[120px] px-2">비고</th>
+            </tr>
+            <!-- 3단 헤더 (Excel 5행) -->
+            <tr class="thead-r3 bg-slate-200 text-slate-800 font-semibold">
+              <th colspan="2">1학년</th>
+              <th colspan="2" class="bg-emerald-100 text-emerald-950">1학년</th>
+              <th colspan="2" class="bg-emerald-100 text-emerald-950">2학년</th>
+              <th colspan="2" class="bg-emerald-100 text-emerald-950">3학년</th>
+              <th rowspan="3" class="bg-emerald-200 text-emerald-950 min-w-[44px]">계</th>
+              <th rowspan="3" class="bg-emerald-100 text-emerald-950 min-w-[76px]">과목군</th>
+              <th rowspan="3" class="bg-emerald-100 text-emerald-950 min-w-[100px]">과목명</th>
+              <th rowspan="3" class="bg-emerald-100 text-emerald-950 min-w-[44px]">시수</th>
+              <th rowspan="3" class="bg-emerald-100 text-emerald-950 min-w-[76px]">과목군</th>
+              <th rowspan="3" class="bg-emerald-100 text-emerald-950 min-w-[100px]">과목명</th>
+              <th rowspan="3" class="bg-emerald-100 text-emerald-950 min-w-[44px]">시수</th>
+              <th rowspan="3" class="bg-emerald-100 text-emerald-950 min-w-[76px]">과목군</th>
+              <th rowspan="3" class="bg-emerald-100 text-emerald-950 min-w-[100px]">과목명</th>
+              <th rowspan="3" class="bg-emerald-100 text-emerald-950 min-w-[44px]">시수</th>
+              <th colspan="2">1학년</th>
+              <th colspan="2">2학년</th>
+              <th colspan="2">3학년</th>
+              <th rowspan="3" class="min-w-[52px]">창체</th>
+              <th rowspan="3" class="min-w-[52px]">교과</th>
+              <th rowspan="3" class="min-w-[52px]">합계</th>
+            </tr>
+            <!-- 4단 헤더 (Excel 6행) -->
+            <tr class="thead-r4 bg-slate-100 text-slate-700 font-medium">
+              <th rowspan="2" class="min-w-[48px]">1학기</th>
+              <th rowspan="2" class="min-w-[48px]">2학기</th>
+              <th rowspan="2" class="bg-emerald-50 text-emerald-900 min-w-[42px]">1학기</th>
+              <th rowspan="2" class="bg-emerald-50 text-emerald-900 min-w-[42px]">2학기</th>
+              <th rowspan="2" class="bg-emerald-50 text-emerald-900 min-w-[42px]">1학기</th>
+              <th rowspan="2" class="bg-emerald-50 text-emerald-900 min-w-[42px]">2학기</th>
+              <th rowspan="2" class="bg-emerald-50 text-emerald-900 min-w-[42px]">1학기</th>
+              <th rowspan="2" class="bg-emerald-50 text-emerald-900 min-w-[42px]">2학기</th>
+              <th rowspan="2" class="min-w-[42px]">1학기</th>
+              <th rowspan="2" class="min-w-[42px]">2학기</th>
+              <th rowspan="2" class="min-w-[42px]">1학기</th>
+              <th rowspan="2" class="min-w-[42px]">2학기</th>
+              <th rowspan="2" class="min-w-[42px]">1학기</th>
+              <th rowspan="2" class="min-w-[42px]">2학기</th>
+            </tr>
+            <!-- 5단 헤더 (Excel 7행 - 병합 보조 행) -->
+            <tr class="thead-r5 bg-slate-100 text-slate-700 font-medium"></tr>
+          </thead>
+
+          <tbody id="tableBody" class="divide-y divide-slate-200 bg-white">
+            <!-- 초기 빈 상태 안내 -->
+            <tr>
+              <td colspan="48" class="py-16 text-center text-slate-400">
+                <div class="flex flex-col items-center justify-center">
+                  <svg class="w-12 h-12 text-slate-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                  <p class="text-sm font-semibold text-slate-600">아직 업로드된 교육과정 편제표가 없습니다</p>
+                  <p class="text-xs text-slate-400 mt-1">상단 업로드 영역에 학교별 엑셀 파일을 드래그하거나 [가상 샘플 체험]을 눌러 동작을 확인해 보세요.</p>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+
+          <!-- 하단 합계 및 비율 행 (데이터가 있을 때 표시) -->
+          <tfoot id="tableFoot" class="hidden bg-amber-50/90 font-bold text-slate-900 border-t-2 border-slate-400">
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- 추출 기준 안내 모달 -->
+  <div id="guideModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 bg-navy-900 text-white flex items-center justify-between">
+        <h3 class="text-base font-bold">교육과정 편제표 → 중학교 통계자료(서식) 자동 매핑 기준</h3>
+        <button id="btnCloseGuide" type="button" class="text-slate-300 hover:text-white p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-6 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
+        <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-900">
+          <strong>핵심 처리 원칙:</strong> 업로드된 각 학교 파일에서 <code>기초입력</code>과 <code>1학년</code> 시트만 읽어 <strong>학교명 가나다순</strong>으로 자동 정렬한 뒤 통계 서식 열 구조(A~AT열)에 정확히 배치합니다.
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="font-bold text-navy-900 text-sm">1. [기초입력] 시트 추출 항목</h4>
+          <ul class="list-disc pl-5 space-y-1 text-xs">
+            <li><strong>교육지원청 (B열):</strong> <code>C3</code> 셀 값 (예: 서울특별시강서양천교육지원청 → 강서양천)</li>
+            <li><strong>설립유형 (C열):</strong> <code>C4</code> 셀 값 (국립 / 공립 / 사립)</li>
+            <li><strong>학교유형 (D열):</strong> 기본값 <code>일반중</code> (표에서 개별 또는 전체 일괄 변경 가능)</li>
+            <li><strong>학교명 (E열):</strong> <code>C5</code> 셀 값 (미입력 시 <code>1학년</code> 시트 <code>Q1</code> 셀 또는 파일명에서 자동 추출)</li>
+            <li><strong>자유학기 운영시기 (F~G열):</strong> <code>2027학년도 신입생(1학년)</code> 블록의 <code>자유학기 운영시기</code>(C8)가 <code>1학기</code>이면 F열=1, <code>2학기</code>이면 G열=1</li>
+            <li><strong>학교자율시간 적용 학기 (H~N열):</strong> <code>2027학년도 신입생(1학년)</code> 블록의 <code>학교자율시간 적용시기</code>(C9~C11 등)에 기재된 <code>1학년 1학기</code>~<code>3학년 2학기</code>를 인식해 해당 학기 열에 <code>1</code> 입력, N열에 <code>=SUM(H:M)</code> 산출</li>
+          </ul>
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="font-bold text-navy-900 text-sm">2. [1학년] 시트 추출 항목</h4>
+          <ul class="list-disc pl-5 space-y-1 text-xs">
+            <li><strong>학교자율시간 과목 상세 (O~Y열):</strong> A열이 <code>D.</code>(또는 <code>학교 자율 시간</code>)인 행부터 <code>학교자율시간 시수 합계</code> 행 직전까지 탐색하여 유효한 과목군(B열), 과목명(C열), 편성 시수(H열, 미계산 시 학기별 시수 합산 폴백)를 추출해 과목 수(O열), 전체 시수(P열), 과목 1~3(Q~Y열)에 입력 (4과목 이상 시 비고 자동 표기 및 경고 알림)</li>
+            <li><strong>선택과목(한문) (Z~AH열):</strong> C열이 <code>한문</code>인 행의 H열 &gt; 0이면 Z열=<code>1</code>, 학기별 시수(AA~AF열), 합계수식(AG열), 편성 평균 시수 수식(AH열) 자동 입력</li>
+            <li><strong>선택과목 개설 현황 (AI~AP열):</strong> 한문, 환경, 중국어, 일본어, 보건, 진로와 직업, 기타 과목의 H열 &gt; 0 여부 체크 및 학교 자체 개설 기타 과목명 AP열(비고) 자동 반영</li>
+            <li><strong>학교스포츠클럽 및 창체 전체 시수 (AQ~AT열):</strong> 창체 스포츠클럽(<code>학교스포츠클럽 활동</code> 행 H열), 교과 스포츠클럽(<code>체육</code> 행 L열), 합계(AS열), <code>창체 시수 합계</code> 행 H열(AT열) 추출</li>
+          </ul>
+        </div>
+      </div>
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button id="btnCloseGuideBottom" type="button" class="px-4 py-2 rounded-lg bg-navy-800 text-white text-xs font-semibold hover:bg-navy-700">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 컨테이너 -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    /**
+     * 중학교 교육과정 통계자료 자동 취합 시스템 (완전 클라이언트 사이드)
+     * - SheetJS(XLSX)를 활용하여 100여 개 이상의 .xlsm / .xlsx 파일을 브라우저에서 직접 파싱
+     * - '기초입력'과 '1학년' 시트에서 통계자료 서식 항목을 추출하고 한국어 가나다순 정렬 및 Excel 생성
+     */
+
+    // 전역 상태 관리
+    const state = {
+      schools: [],           // 파싱된 학교 객체 배열
+      sortAsc: true,         // true: 가나다 오름차순, false: 내림차순
+      searchQuery: '',       // 검색어
+      filterType: 'ALL',     // 필터 조건
+      logs: [],              // 파싱/검수 로그
+      templateWorkbook: null,// 사용자가 직접 업로드한 원본 서식 워크북(선택)
+      templateFileName: ''
+    };
+
+    // DOM 요소 캐싱
+    const el = {
+      schoolDropZone: document.getElementById('schoolDropZone'),
+      schoolFileInput: document.getElementById('schoolFileInput'),
+      templateFileInput: document.getElementById('templateFileInput'),
+      templateFileName: document.getElementById('templateFileName'),
+      templateBadge: document.getElementById('templateBadge'),
+      btnClearTemplate: document.getElementById('btnClearTemplate'),
+      btnClearAll: document.getElementById('btnClearAll'),
+      btnDownloadExcel: document.getElementById('btnDownloadExcel'),
+      btnSampleDemo: document.getElementById('btnSampleDemo'),
+      btnGuideModal: document.getElementById('btnGuideModal'),
+      guideModal: document.getElementById('guideModal'),
+      btnCloseGuide: document.getElementById('btnCloseGuide'),
+      btnCloseGuideBottom: document.getElementById('btnCloseGuideBottom'),
+      progressContainer: document.getElementById('progressContainer'),
+      progressStatusText: document.getElementById('progressStatusText'),
+      progressCountText: document.getElementById('progressCountText'),
+      progressBar: document.getElementById('progressBar'),
+      bulkSchoolType: document.getElementById('bulkSchoolType'),
+      btnApplyBulkType: document.getElementById('btnApplyBulkType'),
+      exportFileName: document.getElementById('exportFileName'),
+      searchInput: document.getElementById('searchInput'),
+      filterSelect: document.getElementById('filterSelect'),
+      btnSortToggle: document.getElementById('btnSortToggle'),
+      sortLabel: document.getElementById('sortLabel'),
+      tableBody: document.getElementById('tableBody'),
+      tableFoot: document.getElementById('tableFoot'),
+      logSection: document.getElementById('logSection'),
+      logBadgeCount: document.getElementById('logBadgeCount'),
+      logBody: document.getElementById('logBody'),
+      btnToggleLog: document.getElementById('btnToggleLog'),
+      toastContainer: document.getElementById('toastContainer'),
+      // 통계 카드 요소
+      statTotalSchools: document.getElementById('statTotalSchools'),
+      statWarningCount: document.getElementById('statWarningCount'),
+      statPublic: document.getElementById('statPublic'),
+      statPrivate: document.getElementById('statPrivate'),
+      statNational: document.getElementById('statNational'),
+      statSchoolTypes: document.getElementById('statSchoolTypes'),
+      statFreeSem1: document.getElementById('statFreeSem1'),
+      statFreeSem2: document.getElementById('statFreeSem2'),
+      statFreeSemRatio: document.getElementById('statFreeSemRatio'),
+      statAutoHoursAvg: document.getElementById('statAutoHoursAvg'),
+      statAutoSubjAvg: document.getElementById('statAutoSubjAvg'),
+      statAutoSemDist: document.getElementById('statAutoSemDist'),
+      statElecHanmun: document.getElementById('statElecHanmun'),
+      statElecCareer: document.getElementById('statElecCareer'),
+      statElecHealth: document.getElementById('statElecHealth'),
+      statElecOthers: document.getElementById('statElecOthers'),
+      statSportsAvg: document.getElementById('statSportsAvg'),
+      statChangcheAvg: document.getElementById('statChangcheAvg'),
+    };
+
+    // 유틸리티: 토스트 메시지 (alert 대체)
+    function showToast(message, type = 'info') {
+      const colors = {
+        info: 'bg-navy-900 text-white border-navy-700',
+        success: 'bg-emerald-700 text-white border-emerald-600',
+        warning: 'bg-amber-600 text-white border-amber-500',
+        error: 'bg-rose-700 text-white border-rose-600'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      el.toastContainer.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    // 유틸리티: 셀 값 읽기 (공백 정제 및 숫자 변환 보조)
+    function getCellRaw(ws, addr) {
+      if (!ws || !ws[addr]) return '';
+      const cell = ws[addr];
+      return cell.v !== undefined && cell.v !== null ? cell.v : (cell.w || '');
+    }
+
+    function getCellStr(ws, addr) {
+      const raw = getCellRaw(ws, addr);
+      return String(raw).replace(/\r?\n/g, ' ').trim();
+    }
+
+    function getCellNum(ws, addr) {
+      const raw = getCellRaw(ws, addr);
+      if (raw === '' || raw === null || raw === undefined) return 0;
+      if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+      const cleaned = String(raw).replace(/[^0-9.-]/g, '');
+      const num = parseFloat(cleaned);
+      return Number.isFinite(num) ? num : 0;
+    }
+
+    // 유틸리티: 0 기반 (row, col) 좌표로 셀 주소 문자열('B7' 등) 생성
+    function rcAddr(r0, c0) {
+      return XLSX.utils.encode_cell({ r: r0, c: c0 });
+    }
+
+    // 유틸리티: 병합 셀 범위 내에서 실제 값이 기록된 대표 셀의 텍스트/숫자 읽기
+    function getMergedStr(ws, r0, c0) {
+      if (!ws) return '';
+      const direct = getCellStr(ws, rcAddr(r0, c0));
+      if (direct !== '') return direct;
+      const merges = ws['!merges'] || [];
+      for (const m of merges) {
+        if (r0 >= m.s.r && r0 <= m.e.r && c0 >= m.s.c && c0 <= m.e.c) {
+          return getCellStr(ws, rcAddr(m.s.r, m.s.c));
+        }
+      }
+      return '';
+    }
+
+    // 유틸리티: 학기 텍스트('1학년 1학기', '1-1' 등)를 표준 키('1-1'~'3-2')로 변환
+    function parseSemesterTag(text) {
+      if (!text) return null;
+      const compact = String(text).replace(/\s+/g, '');
+      const m = compact.match(/([123])학년([12])학기/) || compact.match(/([123])[-.]([12])/);
+      if (m) {
+        return `${m[1]}-${m[2]}`;
+      }
+      return null;
+    }
+
+    // 유틸리티: 시트 이름 유연 매칭 (공백 제거 후 비교)
+    function findSheet(wb, targetName) {
+      const normalizedTarget = targetName.replace(/\s+/g, '');
+      for (const name of wb.SheetNames) {
+        if (name.replace(/\s+/g, '') === normalizedTarget) {
+          return wb.Sheets[name];
+        }
+      }
+      // 부분 일치 fallback
+      for (const name of wb.SheetNames) {
+        if (name.replace(/\s+/g, '').includes(normalizedTarget)) {
+          return wb.Sheets[name];
+        }
+      }
+      return null;
+    }
+
+    // 유틸리티: 교육지원청명 정제 (예: "서울특별시강서양천교육지원청" -> "강서양천" 또는 원본 유지)
+    function normalizeDistrictName(raw) {
+      if (!raw) return '';
+      let s = String(raw).trim();
+      // 필요 시 접두/접미어 정리하되 깔끔한 지원청명 추출
+      const match = s.match(/([가-힣]{2,6})교육지원청/);
+      if (match && match[1]) {
+        return match[1].replace(/^(서울특별시|경기도|인천광역시|부산광역시|대구광역시|광주광역시|대전광역시|울산광역시|세종특별자치시)/, '');
+      }
+      return s;
+    }
+
+    // 유틸리티: 파일명에서 학교명 추론 (C5, Q1 모두 없을 경우 대비)
+    function extractSchoolNameFromFile(fileName) {
+      const base = fileName.replace(/\.[^/.]+$/, '');
+      const match = base.match(/([가-힣A-Za-z0-9]+중학교|[가-힣A-Za-z0-9]+중)/);
+      if (match) {
+        return match[1].endsWith('중학교') ? match[1] : match[1] + '학교';
+      }
+      return base;
+    }
+
+    /**
+     * 핵심 파싱 함수: 개별 엑셀 파일(ArrayBuffer)에서 '기초입력'과 '1학년' 시트를 추출
+     */
+    function parseSchoolWorkbook(arrayBuffer, fileName) {
+      const warnings = [];
+      let wb;
+      try {
+        wb = XLSX.read(arrayBuffer, { type: 'array', cellFormula: true, cellNF: true });
+      } catch (err) {
+        throw new Error(`엑셀 파일 열기 실패 (${err.message})`);
+      }
+
+      const wsBasic = findSheet(wb, '기초입력');
+      const wsGrade1 = findSheet(wb, '1학년');
+
+      if (!wsBasic) warnings.push("'기초입력' 시트 누락");
+      if (!wsGrade1) warnings.push("'1학년' 시트 누락");
+
+      // 1. [기초입력] 시트 추출
+      const rawDistrict = wsBasic ? getCellStr(wsBasic, 'C3') : '';
+      const district = normalizeDistrictName(rawDistrict);
+      let foundation = wsBasic ? getCellStr(wsBasic, 'C4') : '';
+      if (foundation.includes('공립')) foundation = '공립';
+      else if (foundation.includes('사립')) foundation = '사립';
+      else if (foundation.includes('국립')) foundation = '국립';
+
+      // 학교명: 기초입력 C5 -> 1학년 Q1 -> 파일명
+      let schoolName = wsBasic ? getCellStr(wsBasic, 'C5') : '';
+      if (!schoolName && wsGrade1) {
+        schoolName = getCellStr(wsGrade1, 'Q1');
+      }
+      if (!schoolName) {
+        schoolName = extractSchoolNameFromFile(fileName);
+        warnings.push('C5 학교명 공란(파일명 대체)');
+      }
+
+      // 1-1. '2027학년도 신입생(1학년)' 블록 동적 탐색 (기본: B7 라벨, C열 값)
+      let freeSem1 = '';
+      let freeSem2 = '';
+      let autoSem11 = '', autoSem12 = '', autoSem21 = '', autoSem22 = '', autoSem31 = '', autoSem32 = '';
+
+      if (wsBasic) {
+        const bRef = wsBasic['!ref'] || 'A1:Z30';
+        const bRange = XLSX.utils.decode_range(bRef);
+        const bMaxRow = Math.min(Math.max(bRange.e.r + 1, 20), 40);
+        const bMaxCol = Math.min(Math.max(bRange.e.c + 1, 10), 20);
+
+        let targetHeaderRow0 = -1; // 0-based 행 (보통 6 -> 7행)
+        let labelCol0 = 1;         // 0-based 열 (보통 1 -> B열)
+        let valueCol0 = 2;         // 0-based 열 (보통 2 -> C열)
+
+        // '2027학년도 신입생' 또는 '신입생(1학년)' 헤더 위치 탐색
+        for (let r0 = 0; r0 < bMaxRow; r0++) {
+          for (let c0 = 0; c0 < bMaxCol; c0++) {
+            const cellCompact = getCellStr(wsBasic, rcAddr(r0, c0)).replace(/\s+/g, '');
+            if (cellCompact.includes('2027학년도신입생') || cellCompact.includes('신입생(1학년)')) {
+              targetHeaderRow0 = r0;
+              labelCol0 = c0;
+              // 병합 범위 확인하여 값 열(valueCol0) 결정 (B7:C7 병합이면 B열이 라벨, C열이 값)
+              const merges = wsBasic['!merges'] || [];
+              const merged = merges.find(m => r0 >= m.s.r && r0 <= m.e.r && c0 >= m.s.c && c0 <= m.e.c);
+              if (merged && merged.e.c > merged.s.c) {
+                labelCol0 = merged.s.c;
+                valueCol0 = merged.e.c;
+              } else {
+                valueCol0 = c0 + 1;
+              }
+              break;
+            }
+          }
+          if (targetHeaderRow0 !== -1) break;
+        }
+
+        // 헤더를 찾지 못한 경우 표준 위치(7행=index 6, B열=1, C열=2) 폴백
+        if (targetHeaderRow0 === -1) {
+          targetHeaderRow0 = 6;
+          labelCol0 = 1;
+          valueCol0 = 2;
+        }
+
+        // 헤더 행 바로 아래(보통 8행~14행)부터 순회하며 자유학기 운영시기 & 학교자율시간 적용시기 추출
+        let freeSemRaw = '';
+        let inAutoTimeRows = false;
+
+        for (let r0 = targetHeaderRow0 + 1; r0 < Math.min(targetHeaderRow0 + 12, bMaxRow); r0++) {
+          const lblCompact = getMergedStr(wsBasic, r0, labelCol0).replace(/\s+/g, '');
+          const valStr = getCellStr(wsBasic, rcAddr(r0, valueCol0));
+
+          // 다음 섹션('작업순서', '안내', '유의사항' 등) 도달 시 종료
+          if (lblCompact.includes('작업순서') || lblCompact.includes('유의사항') || lblCompact.includes('작성방법')) {
+            break;
+          }
+
+          if (lblCompact.includes('자유학기')) {
+            freeSemRaw = valStr;
+            inAutoTimeRows = false;
+          } else if (lblCompact.includes('학교자율시간')) {
+            inAutoTimeRows = true;
+            const tag = parseSemesterTag(valStr);
+            if (tag === '1-1') autoSem11 = 1;
+            else if (tag === '1-2') autoSem12 = 1;
+            else if (tag === '2-1') autoSem21 = 1;
+            else if (tag === '2-2') autoSem22 = 1;
+            else if (tag === '3-1') autoSem31 = 1;
+            else if (tag === '3-2') autoSem32 = 1;
+          } else if (inAutoTimeRows) {
+            // 라벨 열이 비어있거나 동일 병합 범위인 추가 적용시기 행(C10, C11 등) 처리
+            if (lblCompact === '') {
+              const tag = parseSemesterTag(valStr);
+              if (tag === '1-1') autoSem11 = 1;
+              else if (tag === '1-2') autoSem12 = 1;
+              else if (tag === '2-1') autoSem21 = 1;
+              else if (tag === '2-2') autoSem22 = 1;
+              else if (tag === '3-1') autoSem31 = 1;
+              else if (tag === '3-2') autoSem32 = 1;
+              else if (valStr === '') {
+                break;
+              }
+            } else {
+              // 다른 항목 라벨이 나오면 학교자율시간 적용시기 블록 종료
+              break;
+            }
+          }
+        }
+
+        // 자유학기 판정 (폴백으로 C8 직접 확인 포함)
+        if (!freeSemRaw) {
+          freeSemRaw = getCellStr(wsBasic, 'C8');
+        }
+        if (freeSemRaw.includes('1')) freeSem1 = 1;
+        if (freeSemRaw.includes('2')) freeSem2 = 1;
+      }
+
+      if (!freeSem1 && !freeSem2) {
+        warnings.push('자유학기 운영시기(C8) 미확인');
+      }
+
+      // 학교자율시간 과목/시수 기본값 초기화
+      let autoSubjCount = 0;
+      let autoTotalHours = 0;
+      let autoSubjects = []; // { group, name, hours }
+      const extraAutoSubjects = [];
+
+      let hanmunOpen = '';
+      let hanmunHours = { s11: '', s12: '', s21: '', s22: '', s31: '', s32: '' };
+
+      let elec = {
+        hanmun: '',
+        env: '',
+        chinese: '',
+        japanese: '',
+        health: '',
+        career: '',
+        etc: '',
+        note: ''
+      };
+
+      let sportsChangche = 0;
+      let sportsSubject = 0;
+      let changcheTotal = 0;
+
+      // 2. [1학년] 시트 추출
+      if (wsGrade1) {
+        const ref = wsGrade1['!ref'] || 'A1:AI55';
+        const range = XLSX.utils.decode_range(ref);
+        const maxRow = Math.min(Math.max(range.e.r + 1, 50), 90);
+
+        // 2-1. 학교자율시간 영역 동적 탐색
+        // A열에서 'D.' 또는 '학교자율시간' 시작행을 찾고, B/C열에서 '학교자율시간 시수 합계' 행 직전까지 탐색
+        let autoStartRow = -1;
+        let autoEndRow = -1;
+
+        for (let r = 25; r <= maxRow; r++) {
+          const aCompact = getCellStr(wsGrade1, `A${r}`).replace(/\s+/g, '');
+          const bCompact = getCellStr(wsGrade1, `B${r}`).replace(/\s+/g, '');
+          const cCompact = getCellStr(wsGrade1, `C${r}`).replace(/\s+/g, '');
+
+          if (
+            autoStartRow === -1 &&
+            (aCompact.startsWith('D.') || aCompact.includes('학교자율시간') || bCompact.startsWith('D.'))
+          ) {
+            autoStartRow = r;
+          } else if (
+            autoStartRow !== -1 &&
+            (
+              bCompact.includes('학교자율시간시수합계') ||
+              cCompact.includes('학교자율시간시수합계') ||
+              aCompact.startsWith('E.') ||
+              bCompact.startsWith('E.')
+            )
+          ) {
+            autoEndRow = r - 1;
+            break;
+          }
+        }
+
+        // 표준 편제표 위치 fallback (보통 37행 시작)
+        if (autoStartRow === -1) autoStartRow = 37;
+        if (autoEndRow === -1 || autoEndRow < autoStartRow) autoEndRow = Math.min(autoStartRow + 6, maxRow);
+
+        for (let r = autoStartRow; r <= autoEndRow; r++) {
+          const subjGroup = getCellStr(wsGrade1, `B${r}`).replace(/^D\.\s*학교\s*자율\s*시간\s*/, '').trim();
+          // 과목명: C열 우선, 비어있으면 D열/E열 병합 폴백 확인
+          let subjName = getCellStr(wsGrade1, `C${r}`);
+          if (!subjName) subjName = getCellStr(wsGrade1, `D${r}`);
+          if (!subjName) subjName = getCellStr(wsGrade1, `E${r}`);
+
+          // 편성 시수: H열 우선, H열이 0/미계산일 경우 학기별 운영시수(P, T, W, Z, AC, AF) 합산 폴백
+          let hHours = getCellNum(wsGrade1, `H${r}`);
+          if (hHours <= 0) {
+            const semSum =
+              getCellNum(wsGrade1, `P${r}`) +
+              getCellNum(wsGrade1, `T${r}`) +
+              getCellNum(wsGrade1, `W${r}`) +
+              getCellNum(wsGrade1, `Z${r}`) +
+              getCellNum(wsGrade1, `AC${r}`) +
+              getCellNum(wsGrade1, `AF${r}`);
+            if (semSum > 0) hHours = semSum;
+          }
+
+          // 안내문구 및 공란 행 필터링 (예: 공항중 41행처럼 과목군/과목명이 모두 비어있는 합계 보조행 제외)
+          const cleanName = subjName.replace(/[_-]/g, '').trim();
+          const isPlaceholder =
+            cleanName === '' ||
+            cleanName === '0' ||
+            cleanName.includes('과목명') ||
+            cleanName.includes('시수합계');
+
+          const isValidRow = !isPlaceholder || (subjGroup !== '' && hHours > 0);
+
+          if (isValidRow) {
+            const finalName = !isPlaceholder ? subjName : subjGroup;
+            const item = {
+              group: subjGroup,
+              name: finalName,
+              hours: hHours
+            };
+            autoSubjects.push(item);
+            autoTotalHours += hHours;
+            if (autoSubjects.length > 3) {
+              extraAutoSubjects.push(`${finalName}(${hHours})`);
+            }
+          }
+        }
+
+        autoSubjCount = autoSubjects.length;
+
+        if (extraAutoSubjects.length > 0) {
+          warnings.push(`학교자율시간 4과목 이상(${autoSubjCount}개)`);
+        }
+
+        // 2-2. 선택과목 영역(보통 18~28행) 및 체육/창체 행 탐색
+        const standardElecNames = new Set(['한문', '환경', '중국어', '일본어', '보건', '진로와직업', '기타']);
+        const customElecList = [];
+        let inElectiveSection = false;
+
+        for (let r = 10; r <= maxRow; r++) {
+          const bVal = getCellStr(wsGrade1, `B${r}`);
+          const cVal = getCellStr(wsGrade1, `C${r}`);
+          const bCompact = bVal.replace(/\s+/g, '');
+          const cCompact = cVal.replace(/\s+/g, '');
+
+          // 체육 교과 행 -> L열(학교자율시간 시수)에서 스포츠클럽 교과 시수 추출
+          if (cCompact === '체육') {
+            sportsSubject = getCellNum(wsGrade1, `L${r}`);
+          }
+
+          // 선택과목 영역 진입/이탈 감지
+          if (bCompact.includes('선택')) {
+            inElectiveSection = true;
+          } else if (bCompact.includes('교과군시수합계') || bCompact.includes('창의적체험활동') || bCompact.startsWith('C.')) {
+            inElectiveSection = false;
+          }
+
+          // 선택과목 세부 매칭
+          if (cCompact === '한문') {
+            const h = getCellNum(wsGrade1, `H${r}`);
+            if (h > 0) {
+              hanmunOpen = 1;
+              elec.hanmun = 1;
+              const p = getCellNum(wsGrade1, `P${r}`);
+              const t = getCellNum(wsGrade1, `T${r}`);
+              const w = getCellNum(wsGrade1, `W${r}`);
+              const z = getCellNum(wsGrade1, `Z${r}`);
+              const ac = getCellNum(wsGrade1, `AC${r}`);
+              const af = getCellNum(wsGrade1, `AF${r}`);
+
+              hanmunHours = {
+                s11: p > 0 ? p : '',
+                s12: t > 0 ? t : '',
+                s21: w > 0 ? w : '',
+                s22: z > 0 ? z : '',
+                s31: ac > 0 ? ac : '',
+                s32: af > 0 ? af : ''
+              };
+            }
+          } else if (cCompact === '환경') {
+            if (getCellNum(wsGrade1, `H${r}`) > 0) elec.env = 1;
+          } else if (cCompact === '중국어') {
+            if (getCellNum(wsGrade1, `H${r}`) > 0) elec.chinese = 1;
+          } else if (cCompact === '일본어') {
+            if (getCellNum(wsGrade1, `H${r}`) > 0) elec.japanese = 1;
+          } else if (cCompact === '보건') {
+            if (getCellNum(wsGrade1, `H${r}`) > 0) elec.health = 1;
+          } else if (cCompact === '진로와직업') {
+            if (getCellNum(wsGrade1, `H${r}`) > 0) elec.career = 1;
+          } else if (cCompact === '기타') {
+            if (getCellNum(wsGrade1, `H${r}`) > 0) elec.etc = 1;
+          } else if (inElectiveSection || (r >= 20 && r <= 26)) {
+            // 기본 선택과목 7종 외에 학교가 직접 입력한 기타 선택과목 확인
+            const cleanElec = cCompact.replace(/[_-]/g, '');
+            if (cleanElec && !standardElecNames.has(cleanElec) && !cleanElec.includes('합계') && !cleanElec.includes('선택')) {
+              const h = getCellNum(wsGrade1, `H${r}`);
+              if (h > 0) {
+                elec.etc = 1;
+                customElecList.push(`${cVal}(${h})`);
+              }
+            }
+          }
+
+          // 학교스포츠클럽 활동 (창체)
+          if (cCompact.includes('학교스포츠클럽')) {
+            sportsChangche = getCellNum(wsGrade1, `H${r}`);
+          }
+
+          // 창체 시수 합계
+          if (bCompact.includes('창체시수합계')) {
+            changcheTotal = getCellNum(wsGrade1, `H${r}`);
+          }
+        }
+
+        // 비고 조합 (기타 선택과목 + 4과목 이상 자율시간 안내)
+        const noteParts = [];
+        if (customElecList.length > 0) {
+          noteParts.push(`기타선택: ${customElecList.join(', ')}`);
+        }
+        if (extraAutoSubjects.length > 0) {
+          noteParts.push(`자율4과목↑: ${extraAutoSubjects.join(', ')}`);
+        }
+        elec.note = noteParts.join(' / ');
+      }
+
+      // 학교자율시간 적용 학기 계 (기초입력 시트 추출값 기준)
+      const autoSemCount = [autoSem11, autoSem12, autoSem21, autoSem22, autoSem31, autoSem32]
+        .filter(v => v === 1).length;
+
+      if (autoSemCount > 0 && autoSubjCount === 0) {
+        warnings.push('기초입력 학교자율시간 운영학기 설정됨(1학년 시트 과목 미확인)');
+      } else if (autoSemCount === 0 && autoSubjCount > 0) {
+        warnings.push('1학년 시트 학교자율시간 과목 있음(기초입력 운영학기 미확인)');
+      }
+
+      // 한문 계산값 미리보기용 산출
+      const hVals = [
+        hanmunHours.s11, hanmunHours.s12, hanmunHours.s21,
+        hanmunHours.s22, hanmunHours.s31, hanmunHours.s32
+      ].filter(v => typeof v === 'number' && v > 0);
+
+      const hanmunSum = hVals.length > 0 ? hVals.reduce((a, b) => a + b, 0) : '';
+      const hanmunAvg = hVals.length > 0 ? Number((hanmunSum / hVals.length).toFixed(1)) : '';
+
+      // 학교스포츠클럽 합계
+      const sportsTotal = (Number(sportsChangche) || 0) + (Number(sportsSubject) || 0);
+
+      return {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        fileName,
+        district: district || '미확인',
+        foundation: foundation || '공립',
+        schoolType: el.bulkSchoolType.value || '일반중',
+        schoolName,
+        freeSem1,
+        freeSem2,
+        autoSem11,
+        autoSem12,
+        autoSem21,
+        autoSem22,
+        autoSem31,
+        autoSem32,
+        autoSemCount,
+        autoSubjCount,
+        autoTotalHours,
+        subj1: autoSubjects[0] || { group: '', name: '', hours: '' },
+        subj2: autoSubjects[1] || { group: '', name: '', hours: '' },
+        subj3: autoSubjects[2] || { group: '', name: '', hours: '' },
+        hanmunOpen,
+        hanmun11: hanmunHours.s11,
+        hanmun12: hanmunHours.s12,
+        hanmun21: hanmunHours.s21,
+        hanmun22: hanmunHours.s22,
+        hanmun31: hanmunHours.s31,
+        hanmun32: hanmunHours.s32,
+        hanmunSum,
+        hanmunAvg,
+        elecHanmun: elec.hanmun,
+        elecEnv: elec.env,
+        elecChinese: elec.chinese,
+        elecJapanese: elec.japanese,
+        elecHealth: elec.health,
+        elecCareer: elec.career,
+        elecEtc: elec.etc,
+        note: elec.note,
+        sportsChangche,
+        sportsSubject,
+        sportsTotal,
+        changcheTotal,
+        warnings
+      };
+    }
+
+    /**
+     * 다중 파일 비동기 청크 일괄 처리 (100개 이상 파일도 UI 멈춤 없이 처리)
+     */
+    async function handleSchoolFiles(fileList) {
+      const files = Array.from(fileList).filter(f => /\.(xlsx|xlsm|xls)$/i.test(f.name));
+      if (files.length === 0) {
+        showToast('엑셀 파일(.xlsm, .xlsx)만 업로드할 수 있습니다.', 'warning');
+        return;
+      }
+
+      el.progressContainer.classList.remove('hidden');
+      el.logSection.classList.remove('hidden');
+
+      const total = files.length;
+      let processed = 0;
+      let successCount = 0;
+      let errorCount = 0;
+
+      // 청크 단위(한 번에 5개씩) 처리 후 메인 스레드 양보
+      const CHUNK_SIZE = 5;
+
+      for (let i = 0; i < total; i += CHUNK_SIZE) {
+        const chunk = files.slice(i, i + CHUNK_SIZE);
+
+        await Promise.all(chunk.map(async (file) => {
+          try {
+            const buffer = await file.arrayBuffer();
+            const parsed = parseSchoolWorkbook(buffer, file.name);
+
+            // 동일 학교명+파일명 중복 시 덮어쓰기, 아니면 추가
+            const existingIdx = state.schools.findIndex(s => s.schoolName === parsed.schoolName && s.fileName === parsed.fileName);
+            if (existingIdx !== -1) {
+              state.schools[existingIdx] = parsed;
+            } else {
+              state.schools.push(parsed);
+            }
+
+            successCount++;
+            if (parsed.warnings.length > 0) {
+              addLog(`[주의] ${parsed.schoolName} (${file.name}) → ${parsed.warnings.join(', ')}`, 'warn');
+            } else {
+              addLog(`[완료] ${parsed.schoolName} (${parsed.district} / ${parsed.foundation} / 자유학기 ${parsed.freeSem1 ? '1학기' : (parsed.freeSem2 ? '2학기' : '-')})`, 'ok');
+            }
+          } catch (err) {
+            errorCount++;
+            addLog(`[오류] ${file.name} → ${err.message}`, 'err');
+          } finally {
+            processed++;
+          }
+        }));
+
+        const pct = Math.round((processed / total) * 100);
+        el.progressBar.style.width = `${pct}%`;
+        el.progressCountText.textContent = `${processed} / ${total} (${pct}%)`;
+        el.progressStatusText.innerHTML = processed < total
+          ? `<svg class="w-4 h-4 animate-spin text-blue-600" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg> 편제표 분석 중... (${processed}/${total})`
+          : `<svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg> 총 ${total}개 파일 일괄 분석 완료 (성공 ${successCount}건, 오류 ${errorCount}건)`;
+
+        // UI 렌더링 프레임 양보
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+
+      refreshAllViews();
+      showToast(`${successCount}개 학교 편제표 취합 및 가나다순 정렬이 완료되었습니다.`, 'success');
+    }
+
+    // 로그 추가
+    function addLog(text, level = 'ok') {
+      state.logs.unshift({ text, level, time: new Date().toLocaleTimeString('ko-KR') });
+      el.logBadgeCount.textContent = `${state.logs.length}건`;
+
+      const line = document.createElement('div');
+      const colorClass = level === 'err' ? 'text-rose-400' : (level === 'warn' ? 'text-amber-300' : 'text-emerald-300');
+      line.className = colorClass;
+      line.textContent = `[${new Date().toLocaleTimeString('ko-KR')}] ${text}`;
+      el.logBody.prepend(line);
+    }
+
+    // 한국어 가나다순 정렬 반환
+    function getSortedSchools() {
+      const sorted = [...state.schools].sort((a, b) => {
+        const cmp = a.schoolName.localeCompare(b.schoolName, 'ko');
+        return state.sortAsc ? cmp : -cmp;
+      });
+      return sorted;
+    }
+
+    // 필터링된 학교 목록 반환 (연번은 전체 가나다순 기준 유지)
+    function getFilteredSchoolsWithIndex() {
+      const sorted = getSortedSchools();
+      const q = state.searchQuery.trim().toLowerCase();
+
+      return sorted
+        .map((school, idx) => ({ ...school, seq: idx + 1 }))
+        .filter(s => {
+          if (state.filterType === 'WARN' && s.warnings.length === 0) return false;
+          if (state.filterType === 'PUBLIC' && s.foundation !== '공립') return false;
+          if (state.filterType === 'PRIVATE' && s.foundation !== '사립') return false;
+          if (state.filterType === 'SEM1' && s.freeSem1 !== 1) return false;
+          if (state.filterType === 'SEM2' && s.freeSem2 !== 1) return false;
+
+          if (q) {
+            const hay = `${s.schoolName} ${s.district} ${s.foundation} ${s.schoolType} ${s.subj1.name} ${s.subj2.name} ${s.subj3.name} ${s.note}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+    }
+
+    // 화면 전체 갱신 (통계 카드 + 테이블)
+    function refreshAllViews() {
+      const hasData = state.schools.length > 0;
+      el.btnDownloadExcel.disabled = !hasData;
+      el.btnClearAll.classList.toggle('hidden', !hasData);
+
+      updateSummaryCards();
+      renderTable();
+    }
+
+    // 상단 통계 요약 카드 업데이트
+    function updateSummaryCards() {
+      const list = state.schools;
+      const n = list.length;
+
+      el.statTotalSchools.textContent = n;
+      const warnCount = list.filter(s => s.warnings.length > 0).length;
+      el.statWarningCount.textContent = `검수 필요: ${warnCount}개교`;
+      el.statWarningCount.className = warnCount > 0 ? 'text-[11px] text-amber-600 font-semibold mt-1' : 'text-[11px] text-slate-500 mt-1';
+
+      const pub = list.filter(s => s.foundation === '공립').length;
+      const pri = list.filter(s => s.foundation === '사립').length;
+      const nat = list.filter(s => s.foundation === '국립').length;
+      el.statPublic.textContent = pub;
+      el.statPrivate.textContent = pri;
+      el.statNational.textContent = nat;
+
+      const gen = list.filter(s => s.schoolType === '일반중').length;
+      const varType = list.filter(s => s.schoolType === '각종중').length;
+      const spec = list.filter(s => s.schoolType === '특성화중').length;
+      el.statSchoolTypes.textContent = `일반 ${gen} · 각종 ${varType} · 특성화 ${spec}`;
+
+      const sem1 = list.filter(s => s.freeSem1 === 1).length;
+      const sem2 = list.filter(s => s.freeSem2 === 1).length;
+      el.statFreeSem1.textContent = sem1;
+      el.statFreeSem2.textContent = sem2;
+      const r1 = n > 0 ? ((sem1 / n) * 100).toFixed(1) : '0.0';
+      const r2 = n > 0 ? ((sem2 / n) * 100).toFixed(1) : '0.0';
+      el.statFreeSemRatio.textContent = `1학기 ${r1}% / 2학기 ${r2}%`;
+
+      const autoHoursSum = list.reduce((acc, s) => acc + (Number(s.autoTotalHours) || 0), 0);
+      const autoSubjSum = list.reduce((acc, s) => acc + (Number(s.autoSubjCount) || 0), 0);
+      el.statAutoHoursAvg.textContent = n > 0 ? (autoHoursSum / n).toFixed(1) : '0.0';
+      el.statAutoSubjAvg.textContent = n > 0 ? (autoSubjSum / n).toFixed(1) : '0.0';
+
+      const d11 = list.filter(s => s.autoSem11 === 1).length;
+      const d12 = list.filter(s => s.autoSem12 === 1).length;
+      const d21 = list.filter(s => s.autoSem21 === 1).length;
+      const d22 = list.filter(s => s.autoSem22 === 1).length;
+      const d31 = list.filter(s => s.autoSem31 === 1).length;
+      const d32 = list.filter(s => s.autoSem32 === 1).length;
+      el.statAutoSemDist.textContent = `1-1:${d11} | 1-2:${d12} | 2-1:${d21} | 2-2:${d22} | 3-1:${d31} | 3-2:${d32}`;
+
+      el.statElecHanmun.textContent = list.filter(s => s.elecHanmun === 1).length;
+      el.statElecCareer.textContent = list.filter(s => s.elecCareer === 1).length;
+      el.statElecHealth.textContent = list.filter(s => s.elecHealth === 1).length;
+      const cEnv = list.filter(s => s.elecEnv === 1).length;
+      const cChi = list.filter(s => s.elecChinese === 1).length;
+      const cJap = list.filter(s => s.elecJapanese === 1).length;
+      const cEtc = list.filter(s => s.elecEtc === 1).length;
+      el.statElecOthers.textContent = `환경 ${cEnv} · 중국어 ${cChi} · 일본어 ${cJap} · 기타 ${cEtc}`;
+
+      const sportsSum = list.reduce((acc, s) => acc + (Number(s.sportsTotal) || 0), 0);
+      const changcheSum = list.reduce((acc, s) => acc + (Number(s.changcheTotal) || 0), 0);
+      el.statSportsAvg.textContent = n > 0 ? (sportsSum / n).toFixed(1) : '0.0';
+      el.statChangcheAvg.textContent = `창체 전체 평균: ${n > 0 ? (changcheSum / n).toFixed(1) : '0.0'}시간`;
+    }
+
+    // 미리보기 테이블 렌더링
+    function renderTable() {
+      const rows = getFilteredSchoolsWithIndex();
+
+      if (rows.length === 0) {
+        el.tableBody.innerHTML = `
+          <tr>
+            <td colspan="48" class="py-14 text-center text-slate-400">
+              ${state.schools.length === 0
+                ? '업로드된 교육과정 편제표가 없습니다. 상단 영역에 엑셀 파일을 추가해 주세요.'
+                : '검색 또는 필터 조건에 일치하는 학교가 없습니다.'}
+            </td>
+          </tr>
+        `;
+        el.tableFoot.classList.add('hidden');
+        return;
+      }
+
+      const html = rows.map(s => {
+        const hasWarn = s.warnings.length > 0;
+        const rowBg = hasWarn ? 'bg-amber-50/40 hover:bg-amber-50' : 'bg-white hover:bg-blue-50/40';
+        const stickyBg = hasWarn ? 'bg-amber-50' : 'bg-white';
+
+        return `
+          <tr class="${rowBg} transition-colors">
+            <td class="sticky-col-1 ${stickyBg} font-semibold text-slate-600 py-2">${s.seq}</td>
+            <td class="sticky-col-2 ${stickyBg} px-1.5 text-slate-700">${escapeHtml(s.district)}</td>
+            <td class="sticky-col-3 ${stickyBg} px-1">
+              <span class="px-1.5 py-0.5 rounded text-[11px] font-medium ${s.foundation === '공립' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-700'}">
+                ${escapeHtml(s.foundation)}
+              </span>
+            </td>
+            <td class="sticky-col-4 ${stickyBg} px-1">
+              <select data-id="${s.id}" class="school-type-select rounded border border-slate-200 bg-transparent px-1 py-0.5 text-[11px] font-medium text-slate-800 focus:border-blue-500 focus:outline-none">
+                <option value="일반중" ${s.schoolType === '일반중' ? 'selected' : ''}>일반중</option>
+                <option value="각종중" ${s.schoolType === '각종중' ? 'selected' : ''}>각종중</option>
+                <option value="특성화중" ${s.schoolType === '특성화중' ? 'selected' : ''}>특성화중</option>
+              </select>
+            </td>
+            <td class="sticky-col-5 ${stickyBg} px-2 text-left font-bold text-slate-900" title="${escapeHtml(s.fileName)}">
+              ${escapeHtml(s.schoolName)}
+            </td>
+
+            <!-- 자유학기 F, G -->
+            <td class="font-semibold text-amber-700">${s.freeSem1}</td>
+            <td class="font-semibold text-blue-700">${s.freeSem2}</td>
+
+            <!-- 학교자율시간 적용 학기 H~N (기초입력 추출) -->
+            <td class="bg-emerald-50/40 font-semibold text-emerald-800">${s.autoSem11}</td>
+            <td class="bg-emerald-50/40 font-semibold text-emerald-800">${s.autoSem12}</td>
+            <td class="bg-emerald-50/40 font-semibold text-emerald-800">${s.autoSem21}</td>
+            <td class="bg-emerald-50/40 font-semibold text-emerald-800">${s.autoSem22}</td>
+            <td class="bg-emerald-50/40 font-semibold text-emerald-800">${s.autoSem31}</td>
+            <td class="bg-emerald-50/40 font-semibold text-emerald-800">${s.autoSem32}</td>
+            <td class="font-bold bg-emerald-100/60 text-emerald-950">${s.autoSemCount}</td>
+
+            <!-- 학교자율시간 과목 수, 전체 시수, 과목 1~3 (O~Y, 1학년 시트 추출) -->
+            <td class="bg-emerald-50/30 font-semibold text-emerald-900">${s.autoSubjCount}</td>
+            <td class="bg-emerald-50/30 font-bold text-emerald-700">${s.autoTotalHours}</td>
+            <td class="bg-emerald-50/20 px-1.5 text-slate-700 max-w-[90px] truncate" title="${escapeHtml(s.subj1.group)}">${escapeHtml(s.subj1.group)}</td>
+            <td class="bg-emerald-50/20 px-1.5 text-left font-medium text-slate-900 max-w-[120px] truncate" title="${escapeHtml(s.subj1.name)}">${escapeHtml(s.subj1.name)}</td>
+            <td class="bg-emerald-50/20 font-medium text-slate-800">${s.subj1.hours}</td>
+            <td class="bg-emerald-50/20 px-1.5 text-slate-700 max-w-[90px] truncate" title="${escapeHtml(s.subj2.group)}">${escapeHtml(s.subj2.group)}</td>
+            <td class="bg-emerald-50/20 px-1.5 text-left font-medium text-slate-900 max-w-[120px] truncate" title="${escapeHtml(s.subj2.name)}">${escapeHtml(s.subj2.name)}</td>
+            <td class="bg-emerald-50/20 font-medium text-slate-800">${s.subj2.hours}</td>
+            <td class="bg-emerald-50/20 px-1.5 text-slate-700 max-w-[90px] truncate" title="${escapeHtml(s.subj3.group)}">${escapeHtml(s.subj3.group)}</td>
+            <td class="bg-emerald-50/20 px-1.5 text-left font-medium text-slate-900 max-w-[120px] truncate" title="${escapeHtml(s.subj3.name)}">${escapeHtml(s.subj3.name)}</td>
+            <td class="bg-emerald-50/20 font-medium text-slate-800">${s.subj3.hours}</td>
+
+            <!-- 선택과목(한문) Z~AH -->
+            <td class="font-semibold text-purple-700">${s.hanmunOpen}</td>
+            <td>${s.hanmun11}</td>
+            <td>${s.hanmun12}</td>
+            <td>${s.hanmun21}</td>
+            <td>${s.hanmun22}</td>
+            <td>${s.hanmun31}</td>
+            <td>${s.hanmun32}</td>
+            <td class="font-semibold bg-slate-50/70">${s.hanmunSum}</td>
+            <td class="font-semibold bg-slate-50/70">${s.hanmunAvg}</td>
+
+            <!-- 선택과목 개설 현황 AI~AP -->
+            <td>${s.elecHanmun}</td>
+            <td>${s.elecEnv}</td>
+            <td>${s.elecChinese}</td>
+            <td>${s.elecJapanese}</td>
+            <td>${s.elecHealth}</td>
+            <td>${s.elecCareer}</td>
+            <td class="font-semibold text-rose-700">${s.elecEtc}</td>
+            <td class="px-1 text-left">
+              <input type="text" data-id="${s.id}" value="${escapeHtml(s.note)}" placeholder="-" class="note-input w-full min-w-[110px] rounded border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent px-1.5 py-0.5 text-[11px] text-slate-700 focus:outline-none" />
+            </td>
+
+            <!-- 학교스포츠클럽 AQ~AS & 창체 전체 AT -->
+            <td>${s.sportsChangche}</td>
+            <td>${s.sportsSubject}</td>
+            <td class="font-bold text-cyan-800 bg-slate-50/70">${s.sportsTotal}</td>
+            <td class="font-bold text-slate-900">${s.changcheTotal}</td>
+
+            <!-- 검수 상태 -->
+            <td class="px-1.5">
+              ${hasWarn
+                ? `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-300" title="${escapeHtml(s.warnings.join(', '))}">주의 (${s.warnings.length})</span>`
+                : `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 text-emerald-700">정상</span>`
+              }
+            </td>
+
+            <!-- 삭제 버튼 -->
+            <td>
+              <button type="button" data-id="${s.id}" class="btn-remove-row text-slate-400 hover:text-rose-600 p-1 rounded transition" title="목록에서 제외">
+                <svg class="w-4 h-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      el.tableBody.innerHTML = html;
+
+      // 하단 합계 행 계산 및 렌더링
+      renderFooterTotals(rows);
+    }
+
+    function renderFooterTotals(rows) {
+      const n = rows.length;
+      const sum = (fn) => rows.reduce((acc, r) => acc + (Number(fn(r)) || 0), 0);
+
+      const tFree1 = sum(r => r.freeSem1 === 1 ? 1 : 0);
+      const tFree2 = sum(r => r.freeSem2 === 1 ? 1 : 0);
+      const tA11 = sum(r => r.autoSem11 === 1 ? 1 : 0);
+      const tA12 = sum(r => r.autoSem12 === 1 ? 1 : 0);
+      const tA21 = sum(r => r.autoSem21 === 1 ? 1 : 0);
+      const tA22 = sum(r => r.autoSem22 === 1 ? 1 : 0);
+      const tA31 = sum(r => r.autoSem31 === 1 ? 1 : 0);
+      const tA32 = sum(r => r.autoSem32 === 1 ? 1 : 0);
+      const tASum = sum(r => r.autoSemCount);
+      const tASubj = sum(r => r.autoSubjCount);
+      const tAHours = sum(r => r.autoTotalHours);
+
+      const tHanmunOpen = sum(r => r.hanmunOpen === 1 ? 1 : 0);
+      const tH11 = sum(r => r.hanmun11);
+      const tH12 = sum(r => r.hanmun12);
+      const tH21 = sum(r => r.hanmun21);
+      const tH22 = sum(r => r.hanmun22);
+      const tH31 = sum(r => r.hanmun31);
+      const tH32 = sum(r => r.hanmun32);
+      const tHSum = sum(r => r.hanmunSum);
+
+      const hanmunAvgs = rows.map(r => r.hanmunAvg).filter(v => typeof v === 'number' && v > 0);
+      const avgOfHanmunAvg = hanmunAvgs.length > 0 ? (hanmunAvgs.reduce((a, b) => a + b, 0) / hanmunAvgs.length).toFixed(1) : '-';
+
+      const tE1 = sum(r => r.elecHanmun === 1 ? 1 : 0);
+      const tE2 = sum(r => r.elecEnv === 1 ? 1 : 0);
+      const tE3 = sum(r => r.elecChinese === 1 ? 1 : 0);
+      const tE4 = sum(r => r.elecJapanese === 1 ? 1 : 0);
+      const tE5 = sum(r => r.elecHealth === 1 ? 1 : 0);
+      const tE6 = sum(r => r.elecCareer === 1 ? 1 : 0);
+      const tE7 = sum(r => r.elecEtc === 1 ? 1 : 0);
+
+      const tSpC = sum(r => r.sportsChangche);
+      const tSpS = sum(r => r.sportsSubject);
+      const tSpT = sum(r => r.sportsTotal);
+      const tChT = sum(r => r.changcheTotal);
+
+      el.tableFoot.classList.remove('hidden');
+      el.tableFoot.innerHTML = `
+        <tr class="bg-amber-100/90">
+          <td colspan="5" class="sticky-col-1 bg-amber-100 py-2.5 text-center font-bold text-navy-900">
+            합 계 (표시된 ${n}개교)
+          </td>
+          <td>${tFree1}</td>
+          <td>${tFree2}</td>
+          <td>${tA11}</td>
+          <td>${tA12}</td>
+          <td>${tA21}</td>
+          <td>${tA22}</td>
+          <td>${tA31}</td>
+          <td>${tA32}</td>
+          <td>${tASum}</td>
+          <td>${tASubj}</td>
+          <td>${tAHours}</td>
+          <td colspan="9" class="text-slate-500 font-normal">-</td>
+          <td>${tHanmunOpen}</td>
+          <td>${tH11}</td>
+          <td>${tH12}</td>
+          <td>${tH21}</td>
+          <td>${tH22}</td>
+          <td>${tH31}</td>
+          <td>${tH32}</td>
+          <td>${tHSum}</td>
+          <td>${avgOfHanmunAvg}</td>
+          <td>${tE1}</td>
+          <td>${tE2}</td>
+          <td>${tE3}</td>
+          <td>${tE4}</td>
+          <td>${tE5}</td>
+          <td>${tE6}</td>
+          <td>${tE7}</td>
+          <td>-</td>
+          <td>${tSpC}</td>
+          <td>${tSpS}</td>
+          <td>${tSpT}</td>
+          <td>${tChT}</td>
+          <td colspan="2">-</td>
+        </tr>
+      `;
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /**
+     * 엑셀 다운로드 생성기 ('중학교 통계자료(서식).xlsx' 양식 완벽 재현)
+     * - 사용자가 원본 서식 파일을 업로드한 경우 해당 워크북의 시트에 데이터를 주입
+     * - 미업로드 시 내장 표준 서식(총괄 요약 + 5단 병합 헤더 + 가나다순 데이터 + Excel 수식 + 합계/비율 행) 생성
+     */
+    function exportToExcel() {
+      if (state.schools.length === 0) {
+        showToast('내보낼 학교 데이터가 없습니다.', 'warning');
+        return;
+      }
+
+      const sorted = getSortedSchools();
+      const totalCount = sorted.length;
+      const countGeneral = sorted.filter(s => s.schoolType === '일반중').length;
+      const countVarious = sorted.filter(s => s.schoolType === '각종중').length;
+      const countSpecial = sorted.filter(s => s.schoolType === '특성화중').length;
+
+      let wb;
+      let ws;
+      const sheetName = '중학교 통계자료';
+
+      if (state.templateWorkbook) {
+        // 사용자가 등록한 원본 서식 워크북 복사 활용
+        wb = XLSX.utils.book_new();
+        const origSheetName = state.templateWorkbook.SheetNames[0];
+        const origWs = state.templateWorkbook.Sheets[origSheetName];
+        ws = JSON.parse(JSON.stringify(origWs));
+        XLSX.utils.book_append_sheet(wb, ws, origSheetName);
+      } else {
+        // 내장 표준 서식 생성
+        wb = XLSX.utils.book_new();
+        ws = {};
+        XLSX.utils.book_append_sheet(wb, ws, sheetName);
+
+        // 1행: 총괄 학교 수 요약 (원본 서식 1행 구조)
+        ws['A1'] = { t: 's', v: '중학교 수' };
+        ws['B1'] = { t: 'n', v: totalCount };
+        ws['C1'] = { t: 's', v: '일반중' };
+        ws['D1'] = { t: 'n', v: countGeneral };
+        ws['E1'] = { t: 's', v: '각종중' };
+        ws['F1'] = { t: 'n', v: countVarious };
+        ws['G1'] = { t: 's', v: '특성화중' };
+        ws['H1'] = { t: 'n', v: countSpecial };
+
+        // 3~7행: 5단 병합 헤더 구성 (A3:AT7)
+        const headers = [
+          // 3행
+          ['A3', '연번'], ['B3', '교육지원청'], ['C3', '설립유형'], ['D3', '학교유형'], ['E3', '학교명'],
+          ['F3', '자유학기'], ['H3', '학교자율시간'], ['Z3', '선택과목(한문)'], ['AI3', '선택과목'],
+          ['AQ3', '학교스포츠클럽'], ['AT3', '창체 전체 시수'],
+          // 4행
+          ['H4', '적용 학기'], ['O4', '과목 수'], ['P4', '전체 시수'],
+          ['Q4', '과목 1'], ['T4', '과목 2'], ['W4', '과목 3'],
+          ['Z4', '과목명: 한문'], ['AA4', '운영 학기 및 시수'], ['AG4', '합계시수'], ['AH4', '편성 평균 시수'],
+          ['AI4', '한문'], ['AJ4', '환경'], ['AK4', '중국어'], ['AL4', '일본어'],
+          ['AM4', '보건'], ['AN4', '진로와직업'], ['AO4', '기타'], ['AP4', '비고'],
+          // 5행
+          ['F5', '1학년'], ['H5', '1학년'], ['J5', '2학년'], ['L5', '3학년'], ['N5', '계'],
+          ['Q5', '과목군'], ['R5', '과목명'], ['S5', '시수'],
+          ['T5', '과목군'], ['U5', '과목명'], ['V5', '시수'],
+          ['W5', '과목군'], ['X5', '과목명'], ['Y5', '시수'],
+          ['AA5', '1학년'], ['AC5', '2학년'], ['AE5', '3학년'],
+          ['AQ5', '창체'], ['AR5', '교과'], ['AS5', '합계'],
+          // 6행
+          ['F6', '1학기'], ['G6', '2학기'],
+          ['H6', '1학기'], ['I6', '2학기'], ['J6', '1학기'], ['K6', '2학기'], ['L6', '1학기'], ['M6', '2학기'],
+          ['AA6', '1학기'], ['AB6', '2학기'], ['AC6', '1학기'], ['AD6', '2학기'], ['AE6', '1학기'], ['AF6', '2학기']
+        ];
+
+        headers.forEach(([addr, text]) => {
+          ws[addr] = { t: 's', v: text };
+        });
+
+        // 병합 셀 정의 (중학교 통계자료 서식 동일)
+        ws['!merges'] = [
+          // 세로 병합 기본 열 (3~7행)
+          { s: { r: 2, c: 0 }, e: { r: 6, c: 0 } },   // A3:A7 연번
+          { s: { r: 2, c: 1 }, e: { r: 6, c: 1 } },   // B3:B7 교육지원청
+          { s: { r: 2, c: 2 }, e: { r: 6, c: 2 } },   // C3:C7 설립유형
+          { s: { r: 2, c: 3 }, e: { r: 6, c: 3 } },   // D3:D7 학교유형
+          { s: { r: 2, c: 4 }, e: { r: 6, c: 4 } },   // E3:E7 학교명
+          // 자유학기
+          { s: { r: 2, c: 5 }, e: { r: 3, c: 6 } },   // F3:G4 자유학기
+          { s: { r: 4, c: 5 }, e: { r: 4, c: 6 } },   // F5:G5 1학년
+          { s: { r: 5, c: 5 }, e: { r: 6, c: 5 } },   // F6:F7 1학기
+          { s: { r: 5, c: 6 }, e: { r: 6, c: 6 } },   // G6:G7 2학기
+          // 학교자율시간
+          { s: { r: 2, c: 7 }, e: { r: 2, c: 24 } },  // H3:Y3 학교자율시간
+          { s: { r: 3, c: 7 }, e: { r: 3, c: 13 } },  // H4:N4 적용 학기
+          { s: { r: 4, c: 7 }, e: { r: 4, c: 8 } },   // H5:I5 1학년
+          { s: { r: 4, c: 9 }, e: { r: 4, c: 10 } },  // J5:K5 2학년
+          { s: { r: 4, c: 11 }, e: { r: 4, c: 12 } }, // L5:M5 3학년
+          { s: { r: 4, c: 13 }, e: { r: 6, c: 13 } }, // N5:N7 계
+          { s: { r: 5, c: 7 }, e: { r: 6, c: 7 } },   // H6:H7
+          { s: { r: 5, c: 8 }, e: { r: 6, c: 8 } },   // I6:I7
+          { s: { r: 5, c: 9 }, e: { r: 6, c: 9 } },   // J6:J7
+          { s: { r: 5, c: 10 }, e: { r: 6, c: 10 } }, // K6:K7
+          { s: { r: 5, c: 11 }, e: { r: 6, c: 11 } }, // L6:L7
+          { s: { r: 5, c: 12 }, e: { r: 6, c: 12 } }, // M6:M7
+          { s: { r: 3, c: 14 }, e: { r: 6, c: 14 } }, // O4:O7 과목 수
+          { s: { r: 3, c: 15 }, e: { r: 6, c: 15 } }, // P4:P7 전체 시수
+          { s: { r: 3, c: 16 }, e: { r: 3, c: 18 } }, // Q4:S4 과목 1
+          { s: { r: 3, c: 19 }, e: { r: 3, c: 21 } }, // T4:V4 과목 2
+          { s: { r: 3, c: 22 }, e: { r: 3, c: 24 } }, // W4:Y4 과목 3
+          // Q5:Y7 각 3행 병합
+          ...Array.from({ length: 9 }, (_, idx) => ({
+            s: { r: 4, c: 16 + idx },
+            e: { r: 6, c: 16 + idx }
+          })),
+          // 선택과목(한문)
+          { s: { r: 2, c: 25 }, e: { r: 2, c: 33 } }, // Z3:AH3 선택과목(한문)
+          { s: { r: 3, c: 25 }, e: { r: 6, c: 25 } }, // Z4:Z7 과목명: 한문
+          { s: { r: 3, c: 26 }, e: { r: 3, c: 31 } }, // AA4:AF4 운영 학기 및 시수
+          { s: { r: 4, c: 26 }, e: { r: 4, c: 27 } }, // AA5:AB5 1학년
+          { s: { r: 4, c: 28 }, e: { r: 4, c: 29 } }, // AC5:AD5 2학년
+          { s: { r: 4, c: 30 }, e: { r: 4, c: 31 } }, // AE5:AF5 3학년
+          { s: { r: 5, c: 26 }, e: { r: 6, c: 26 } },
+          { s: { r: 5, c: 27 }, e: { r: 6, c: 27 } },
+          { s: { r: 5, c: 28 }, e: { r: 6, c: 28 } },
+          { s: { r: 5, c: 29 }, e: { r: 6, c: 29 } },
+          { s: { r: 5, c: 30 }, e: { r: 6, c: 30 } },
+          { s: { r: 5, c: 31 }, e: { r: 6, c: 31 } },
+          { s: { r: 3, c: 32 }, e: { r: 6, c: 32 } }, // AG4:AG7 합계시수
+          { s: { r: 3, c: 33 }, e: { r: 6, c: 33 } }, // AH4:AH7 편성 평균 시수
+          // 선택과목 개설 현황
+          { s: { r: 2, c: 34 }, e: { r: 2, c: 41 } }, // AI3:AP3 선택과목
+          ...Array.from({ length: 8 }, (_, idx) => ({
+            s: { r: 3, c: 34 + idx },
+            e: { r: 6, c: 34 + idx }
+          })),
+          // 학교스포츠클럽 & 창체 전체 시수
+          { s: { r: 2, c: 42 }, e: { r: 3, c: 44 } }, // AQ3:AS4 학교스포츠클럽
+          { s: { r: 4, c: 42 }, e: { r: 6, c: 42 } }, // AQ5:AQ7 창체
+          { s: { r: 4, c: 43 }, e: { r: 6, c: 43 } }, // AR5:AR7 교과
+          { s: { r: 4, c: 44 }, e: { r: 6, c: 44 } }, // AS5:AS7 합계
+          { s: { r: 2, c: 45 }, e: { r: 6, c: 45 } }  // AT3:AT7 창체 전체 시수
+        ];
+      }
+
+      // 1행 요약 수치 업데이트 (원본 서식 사용 시에도 최신 값 반영)
+      ws['B1'] = { t: 'n', v: totalCount };
+      ws['D1'] = { t: 'n', v: countGeneral };
+      ws['F1'] = { t: 'n', v: countVarious };
+      ws['H1'] = { t: 'n', v: countSpecial };
+
+      // 8행부터 학교별 데이터 행 기입 (가나다순)
+      const startRow = 8;
+      sorted.forEach((s, idx) => {
+        const r = startRow + idx;
+
+        const setVal = (col, val, forceNum = false) => {
+          if (val === '' || val === null || val === undefined) return;
+          if (forceNum || typeof val === 'number') {
+            ws[`${col}${r}`] = { t: 'n', v: Number(val) };
+          } else {
+            ws[`${col}${r}`] = { t: 's', v: String(val) };
+          }
+        };
+
+        setVal('A', idx + 1, true);
+        setVal('B', s.district);
+        setVal('C', s.foundation);
+        setVal('D', s.schoolType);
+        setVal('E', s.schoolName);
+
+        setVal('F', s.freeSem1, true);
+        setVal('G', s.freeSem2, true);
+
+        setVal('H', s.autoSem11, true);
+        setVal('I', s.autoSem12, true);
+        setVal('J', s.autoSem21, true);
+        setVal('K', s.autoSem22, true);
+        setVal('L', s.autoSem31, true);
+        setVal('M', s.autoSem32, true);
+        // N열: 적용 학기 계 (수식 + 캐시값)
+        ws[`N${r}`] = { t: 'n', v: s.autoSemCount, f: `SUM(H${r}:M${r})` };
+
+        setVal('O', s.autoSubjCount, true);
+        setVal('P', s.autoTotalHours, true);
+
+        setVal('Q', s.subj1.group);
+        setVal('R', s.subj1.name);
+        setVal('S', s.subj1.hours, true);
+
+        setVal('T', s.subj2.group);
+        setVal('U', s.subj2.name);
+        setVal('V', s.subj2.hours, true);
+
+        setVal('W', s.subj3.group);
+        setVal('X', s.subj3.name);
+        setVal('Y', s.subj3.hours, true);
+
+        setVal('Z', s.hanmunOpen, true);
+        setVal('AA', s.hanmun11, true);
+        setVal('AB', s.hanmun12, true);
+        setVal('AC', s.hanmun21, true);
+        setVal('AD', s.hanmun22, true);
+        setVal('AE', s.hanmun31, true);
+        setVal('AF', s.hanmun32, true);
+
+        // AG열: 한문 합계시수 수식
+        ws[`AG${r}`] = {
+          t: typeof s.hanmunSum === 'number' ? 'n' : 's',
+          v: s.hanmunSum === '' ? '' : s.hanmunSum,
+          f: `IF(SUM(AA${r}:AF${r})=0,"",SUM(AA${r}:AF${r}))`
+        };
+        // AH열: 한문 편성 평균 시수 수식
+        ws[`AH${r}`] = {
+          t: typeof s.hanmunAvg === 'number' ? 'n' : 's',
+          v: s.hanmunAvg === '' ? '' : s.hanmunAvg,
+          f: `IFERROR(ROUND(AG${r}/COUNTA(AA${r}:AF${r}),1),"")`
+        };
+
+        setVal('AI', s.elecHanmun, true);
+        setVal('AJ', s.elecEnv, true);
+        setVal('AK', s.elecChinese, true);
+        setVal('AL', s.elecJapanese, true);
+        setVal('AM', s.elecHealth, true);
+        setVal('AN', s.elecCareer, true);
+        setVal('AO', s.elecEtc, true);
+        setVal('AP', s.note);
+
+        setVal('AQ', s.sportsChangche, true);
+        setVal('AR', s.sportsSubject, true);
+        // AS열: 학교스포츠클럽 합계 수식
+        ws[`AS${r}`] = { t: 'n', v: s.sportsTotal, f: `SUM(AQ${r}:AR${r})` };
+        setVal('AT', s.changcheTotal, true);
+      });
+
+      // 하단 합계 행 및 비율 행 추가
+      const endRow = startRow + totalCount - 1;
+      const sumRow = endRow + 1;
+      const ratioRow = endRow + 2;
+
+      ws[`A${sumRow}`] = { t: 's', v: '합 계' };
+      ws[`A${ratioRow}`] = { t: 's', v: '비 율(%)' };
+
+      if (!ws['!merges']) ws['!merges'] = [];
+      ws['!merges'].push({ s: { r: sumRow - 1, c: 0 }, e: { r: sumRow - 1, c: 4 } });
+      ws['!merges'].push({ s: { r: ratioRow - 1, c: 0 }, e: { r: ratioRow - 1, c: 4 } });
+
+      // 합계 수식 열 목록
+      const sumCols = [
+        'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P',
+        'S', 'V', 'Y', 'Z', 'AA', 'AB', 'AC', 'AD', 'AE', 'AF', 'AG',
+        'AI', 'AJ', 'AK', 'AL', 'AM', 'AN', 'AO', 'AQ', 'AR', 'AS', 'AT'
+      ];
+      sumCols.forEach(col => {
+        ws[`${col}${sumRow}`] = { t: 'n', f: `SUM(${col}${startRow}:${col}${endRow})` };
+      });
+      // AH열(편성 평균 시수)은 전체 평균 수식
+      ws[`AH${sumRow}`] = { t: 'n', f: `IFERROR(ROUND(AVERAGE(AH${startRow}:AH${endRow}),1),"")` };
+
+      // 비율(%) 수식 열 목록 (자유학기, 학교자율시간 적용 학기, 선택과목 개설 비율)
+      const ratioCols = ['F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'Z', 'AI', 'AJ', 'AK', 'AL', 'AM', 'AN', 'AO'];
+      ratioCols.forEach(col => {
+        ws[`${col}${ratioRow}`] = {
+          t: 'n',
+          f: `IFERROR(ROUND(${col}${sumRow}/$B$1*100,1),0)`
+        };
+      });
+
+      // 시트 전체 범위(!ref) 및 열 너비(!cols) 설정
+      ws['!ref'] = `A1:AT${ratioRow}`;
+      ws['!cols'] = [
+        { wch: 6 },  // A 연번
+        { wch: 11 }, // B 교육지원청
+        { wch: 8 },  // C 설립유형
+        { wch: 9 },  // D 학교유형
+        { wch: 18 }, // E 학교명
+        { wch: 7 }, { wch: 7 }, // F~G 자유학기
+        { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 7 }, // H~N 적용학기
+        { wch: 7 }, { wch: 8 }, // O~P 과목수, 전체시수
+        { wch: 11 }, { wch: 15 }, { wch: 6 }, // Q~S 과목1
+        { wch: 11 }, { wch: 15 }, { wch: 6 }, // T~V 과목2
+        { wch: 11 }, { wch: 15 }, { wch: 6 }, // W~Y 과목3
+        { wch: 8 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 6 }, { wch: 8 }, { wch: 9 }, // Z~AH 한문
+        { wch: 6 }, { wch: 6 }, { wch: 7 }, { wch: 7 }, { wch: 6 }, { wch: 9 }, { wch: 6 }, { wch: 22 }, // AI~AP 선택과목
+        { wch: 7 }, { wch: 7 }, { wch: 7 }, { wch: 10 } // AQ~AT 스포츠클럽, 창체
+      ];
+
+      let outName = el.exportFileName.value.trim() || '중학교_통계자료_취합결과.xlsx';
+      if (!outName.toLowerCase().endsWith('.xlsx')) outName += '.xlsx';
+
+      XLSX.writeFile(wb, outName);
+      showToast(`'${outName}' 파일이 생성되어 다운로드되었습니다.`, 'success');
+    }
+
+    /**
+     * 가상 샘플 체험 데이터 생성 (실제 편제표 구조 기반 12개교 샘플)
+     */
+    function loadSampleDemoData() {
+      const samples = [
+        {
+          fileName: '2027_강서중학교_교육과정편제표.xlsm',
+          district: '강서양천', foundation: '공립', schoolType: '일반중', schoolName: '강서중학교',
+          freeSem1: 1, freeSem2: '',
+          autoSem11: '', autoSem12: 1, autoSem21: 1, autoSem22: '', autoSem31: '', autoSem32: '', autoSemCount: 2,
+          autoSubjCount: 2, autoTotalHours: 68,
+          subj1: { group: '국어·사회', name: '미디어 리터러시', hours: 34 },
+          subj2: { group: '과학·정보', name: '기후변화와 생태탐구', hours: 34 },
+          subj3: { group: '', name: '', hours: '' },
+          hanmunOpen: 1, hanmun11: '', hanmun12: '', hanmun21: 2, hanmun22: 2, hanmun31: '', hanmun32: '', hanmunSum: 4, hanmunAvg: 2.0,
+          elecHanmun: 1, elecEnv: '', elecChinese: '', elecJapanese: 1, elecHealth: '', elecCareer: 1, elecEtc: '', note: '',
+          sportsChangche: 102, sportsSubject: 34, sportsTotal: 136, changcheTotal: 306, warnings: []
+        },
+        {
+          fileName: '2027_경서중학교_교육과정편제표.xlsm',
+          district: '강서양천', foundation: '공립', schoolType: '일반중', schoolName: '경서중학교',
+          freeSem1: '', freeSem2: 1,
+          autoSem11: 1, autoSem12: '', autoSem21: '', autoSem22: 1, autoSem31: '', autoSem32: '', autoSemCount: 2,
+          autoSubjCount: 2, autoTotalHours: 68,
+          subj1: { group: '수학·정보', name: '생활 속 AI와 데이터', hours: 34 },
+          subj2: { group: '예술·체육', name: '지역문화 예술프로젝트', hours: 34 },
+          subj3: { group: '', name: '', hours: '' },
+          hanmunOpen: 1, hanmun11: '', hanmun12: '', hanmun21: '', hanmun22: '', hanmun31: 2, hanmun32: 2, hanmunSum: 4, hanmunAvg: 2.0,
+          elecHanmun: 1, elecEnv: 1, elecChinese: '', elecJapanese: '', elecHealth: 1, elecCareer: 1, elecEtc: '', note: '',
+          sportsChangche: 136, sportsSubject: 0, sportsTotal: 136, changcheTotal: 306, warnings: []
+        },
+        {
+          fileName: '2027_가양중학교_교육과정편제표.xlsx',
+          district: '강서양천', foundation: '공립', schoolType: '일반중', schoolName: '가양중학교',
+          freeSem1: '', freeSem2: 1,
+          autoSem11: '', autoSem12: '', autoSem21: 1, autoSem22: 1, autoSem31: '', autoSem32: '', autoSemCount: 2,
+          autoSubjCount: 1, autoTotalHours: 68,
+          subj1: { group: '사회·도덕', name: '민주시민과 세계시민', hours: 68 },
+          subj2: { group: '', name: '', hours: '' },
+          subj3: { group: '', name: '', hours: '' },
+          hanmunOpen: '', hanmun11: '', hanmun12: '', hanmun21: '', hanmun22: '', hanmun31: '', hanmun32: '', hanmunSum: '', hanmunAvg: '',
+          elecHanmun: '', elecEnv: '', elecChinese: 1, elecJapanese: 1, elecHealth: '', elecCareer: 1, elecEtc: 1, note: '기타선택: 연극(2)',
+          sportsChangche: 102, sportsSubject: 34, sportsTotal: 136, changcheTotal: 306, warnings: []
+        },
+        {
+          fileName: '2027_목동중학교_교육과정편제표.xlsm',
+          district: '강서양천', foundation: '공립', schoolType: '일반중', schoolName: '목동중학교',
+          freeSem1: 1, freeSem2: '',
+          autoSem11: '', autoSem12: 1, autoSem21: 1, autoSem22: 1, autoSem31: '', autoSem32: '', autoSemCount: 3,
+          autoSubjCount: 3, autoTotalHours: 102,
+          subj1: { group: '국어·영어', name: '독서와 토론 비평', hours: 34 },
+          subj2: { group: '과학·수학', name: '융합과학 탐구실험', hours: 34 },
+          subj3: { group: '정보', name: '피지컬 컴퓨팅', hours: 34 },
+          hanmunOpen: 1, hanmun11: '', hanmun12: '', hanmun21: 2, hanmun22: 1, hanmun31: 2, hanmun32: 1, hanmunSum: 6, hanmunAvg: 1.5,
+          elecHanmun: 1, elecEnv: '', elecChinese: 1, elecJapanese: 1, elecHealth: '', elecCareer: 1, elecEtc: '', note: '',
+          sportsChangche: 136, sportsSubject: 0, sportsTotal: 136, changcheTotal: 306, warnings: []
+        },
+        {
+          fileName: '2027_대일외국어중_가상샘플.xlsm',
+          district: '성북강북', foundation: '사립', schoolType: '일반중', schoolName: '대일중학교',
+          freeSem1: 1, freeSem2: '',
+          autoSem11: '', autoSem12: 1, autoSem21: 1, autoSem22: '', autoSem31: 1, autoSem32: '', autoSemCount: 3,
+          autoSubjCount: 4, autoTotalHours: 119,
+          subj1: { group: '영어·사회', name: '글로벌 이슈 탐구', hours: 34 },
+          subj2: { group: '과학', name: '생태환경과 지속가능성', hours: 34 },
+          subj3: { group: '정보', name: '데이터 사이언스 기초', hours: 34 },
+          hanmunOpen: 1, hanmun11: '', hanmun12: '', hanmun21: 2, hanmun22: 2, hanmun31: 2, hanmun32: 2, hanmunSum: 8, hanmunAvg: 2.0,
+          elecHanmun: 1, elecEnv: '', elecChinese: 1, elecJapanese: 1, elecHealth: 1, elecCareer: 1, elecEtc: '', note: '자율4과목↑: 창의융합독서(17)',
+          sportsChangche: 102, sportsSubject: 34, sportsTotal: 136, changcheTotal: 306, warnings: ['학교자율시간 4과목 이상(4개)']
+        },
+        {
+          fileName: '2027_신목중학교_교육과정편제표.xlsm',
+          district: '강서양천', foundation: '공립', schoolType: '일반중', schoolName: '신목중학교',
+          freeSem1: '', freeSem2: 1,
+          autoSem11: 1, autoSem12: '', autoSem21: 1, autoSem22: '', autoSem31: '', autoSem32: '', autoSemCount: 2,
+          autoSubjCount: 2, autoTotalHours: 68,
+          subj1: { group: '국어·사회', name: '인문고전 읽기', hours: 34 },
+          subj2: { group: '정보·기술', name: '인공지능과 미래사회', hours: 34 },
+          subj3: { group: '', name: '', hours: '' },
+          hanmunOpen: 1, hanmun11: '', hanmun12: '', hanmun21: 1, hanmun22: 1, hanmun31: 1, hanmun32: 1, hanmunSum: 4, hanmunAvg: 1.0,
+          elecHanmun: 1, elecEnv: '', elecChinese: '', elecJapanese: '', elecHealth: 1, elecCareer: 1, elecEtc: '', note: '',
+          sportsChangche: 136, sportsSubject: 0, sportsTotal: 136, changcheTotal: 306, warnings: []
+        },
+        {
+          fileName: '2027_양정중학교_교육과정편제표.xlsm',
+          district: '강서양천', foundation: '사립', schoolType: '일반중', schoolName: '양정중학교',
+          freeSem1: 1, freeSem2: '',
+          autoSem11: '', autoSem12: 1, autoSem21: '', autoSem22: 1, autoSem31: '', autoSem32: '', autoSemCount: 2,
+          autoSubjCount: 2, autoTotalHours: 68,
+          subj1: { group: '체육·보건', name: '스포츠과학과 건강', hours: 34 },
+          subj2: { group: '수학·과학', name: '창의융합 문제해결', hours: 34 },
+          subj3: { group: '', name: '', hours: '' },
+          hanmunOpen: 1, hanmun11: '', hanmun12: '', hanmun21: 2, hanmun22: 2, hanmun31: '', hanmun32: '', hanmunSum: 4, hanmunAvg: 2.0,
+          elecHanmun: 1, elecEnv: '', elecChinese: 1, elecJapanese: '', elecHealth: '', elecCareer: 1, elecEtc: '', note: '',
+          sportsChangche: 102, sportsSubject: 34, sportsTotal: 136, changcheTotal: 306, warnings: []
+        },
+        {
+          fileName: '2027_화곡중학교_교육과정편제표.xlsm',
+          district: '강서양천', foundation: '사립', schoolType: '일반중', schoolName: '화곡중학교',
+          freeSem1: '', freeSem2: 1,
+          autoSem11: 1, autoSem12: '', autoSem21: 1, autoSem22: '', autoSem31: '', autoSem32: '', autoSemCount: 2,
+          autoSubjCount: 2, autoTotalHours: 68,
+          subj1: { group: '사회·역사', name: '서울의 역사와 문화', hours: 34 },
+          subj2: { group: '과학·환경', name: '탄소중립과 녹색성장', hours: 34 },
+          subj3: { group: '', name: '', hours: '' },
+          hanmunOpen: '', hanmun11: '', hanmun12: '', hanmun21: '', hanmun22: '', hanmun31: '', hanmun32: '', hanmunSum: '', hanmunAvg: '',
+          elecHanmun: '', elecEnv: 1, elecChinese: '', elecJapanese: 1, elecHealth: 1, elecCareer: 1, elecEtc: '', note: '',
+          sportsChangche: 136, sportsSubject: 0, sportsTotal: 136, changcheTotal: 306, warnings: []
+        }
+      ].map((item, i) => ({
+        ...item,
+        id: `sample_${i}_${Date.now()}`
+      }));
+
+      state.schools = samples;
+      el.logSection.classList.remove('hidden');
+      addLog('가상 샘플 데이터 8개교를 로드하여 가나다순 정렬 및 통계 산출을 완료했습니다.', 'ok');
+      refreshAllViews();
+      showToast('가상 샘플 8개교 데이터가 로드되었습니다. 상단 버튼으로 엑셀 다운로드를 테스트해 보세요.', 'success');
+    }
+
+    // 이벤트 바인딩 초기화
+    function initEvents() {
+      // 드래그 앤 드롭 & 파일 입력
+      el.schoolDropZone.addEventListener('click', () => el.schoolFileInput.click());
+
+      el.schoolDropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        el.schoolDropZone.classList.add('drop-active');
+      });
+
+      el.schoolDropZone.addEventListener('dragleave', () => {
+        el.schoolDropZone.classList.remove('drop-active');
+      });
+
+      el.schoolDropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.schoolDropZone.classList.remove('drop-active');
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          handleSchoolFiles(e.dataTransfer.files);
+        }
+      });
+
+      el.schoolFileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files.length > 0) {
+          handleSchoolFiles(e.target.files);
+          e.target.value = '';
+        }
+      });
+
+      // 원본 서식 파일 연동 (선택 사항)
+      el.templateFileInput.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const buf = await file.arrayBuffer();
+          state.templateWorkbook = XLSX.read(buf, { type: 'array', cellFormula: true, cellStyles: true });
+          state.templateFileName = file.name;
+          el.templateFileName.textContent = file.name;
+          el.templateBadge.textContent = '원본 서식 연동됨';
+          el.templateBadge.className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-100 text-emerald-800';
+          el.btnClearTemplate.classList.remove('hidden');
+          showToast(`원본 서식 파일 '${file.name}'이 연동되었습니다.`, 'success');
+        } catch (err) {
+          showToast(`서식 파일을 읽는 중 오류가 발생했습니다: ${err.message}`, 'error');
+        }
+      });
+
+      el.btnClearTemplate.addEventListener('click', () => {
+        state.templateWorkbook = null;
+        state.templateFileName = '';
+        el.templateFileInput.value = '';
+        el.templateFileName.textContent = '서식 파일 선택 (미등록 시 자동 생성)';
+        el.templateBadge.textContent = '내장 표준서식 사용';
+        el.templateBadge.className = 'px-2 py-0.5 rounded text-[11px] font-medium bg-slate-200 text-slate-700';
+        el.btnClearTemplate.classList.add('hidden');
+        showToast('원본 서식 연동을 해제하고 내장 표준서식으로 전환했습니다.', 'info');
+      });
+
+      // 학교유형 일괄 적용
+      el.btnApplyBulkType.addEventListener('click', () => {
+        if (state.schools.length === 0) {
+          showToast('먼저 학교 편제표 파일을 업로드해 주세요.', 'warning');
+          return;
+        }
+        const val = el.bulkSchoolType.value;
+        state.schools.forEach(s => { s.schoolType = val; });
+        refreshAllViews();
+        showToast(`전체 ${state.schools.length}개 학교의 학교유형을 '${val}'으로 변경했습니다.`, 'info');
+      });
+
+      // 전체 초기화
+      el.btnClearAll.addEventListener('click', () => {
+        state.schools = [];
+        state.logs = [];
+        el.logBody.innerHTML = '';
+        el.logSection.classList.add('hidden');
+        el.progressContainer.classList.add('hidden');
+        refreshAllViews();
+        showToast('업로드된 데이터가 모두 초기화되었습니다.', 'info');
+      });
+
+      // 검색, 필터, 정렬 토글
+      el.searchInput.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderTable();
+      });
+
+      el.filterSelect.addEventListener('change', (e) => {
+        state.filterType = e.target.value;
+        renderTable();
+      });
+
+      el.btnSortToggle.addEventListener('click', () => {
+        state.sortAsc = !state.sortAsc;
+        el.sortLabel.textContent = state.sortAsc ? '학교명 가나다순 (▲)' : '학교명 역순 (▼)';
+        renderTable();
+      });
+
+      // 테이블 내 인라인 이벤트 위임 (학교유형 변경, 비고 수정, 행 삭제)
+      el.tableBody.addEventListener('change', (e) => {
+        if (e.target.classList.contains('school-type-select')) {
+          const id = e.target.dataset.id;
+          const target = state.schools.find(s => s.id === id);
+          if (target) {
+            target.schoolType = e.target.value;
+            updateSummaryCards();
+          }
+        }
+      });
+
+      el.tableBody.addEventListener('input', (e) => {
+        if (e.target.classList.contains('note-input')) {
+          const id = e.target.dataset.id;
+          const target = state.schools.find(s => s.id === id);
+          if (target) {
+            target.note = e.target.value;
+          }
+        }
+      });
+
+      el.tableBody.addEventListener('click', (e) => {
+        const btn = e.target.closest('.btn-remove-row');
+        if (btn) {
+          const id = btn.dataset.id;
+          const removed = state.schools.find(s => s.id === id);
+          state.schools = state.schools.filter(s => s.id !== id);
+          refreshAllViews();
+          if (removed) {
+            showToast(`'${removed.schoolName}' 항목이 목록에서 제외되었습니다.`, 'info');
+          }
+        }
+      });
+
+      // 로그 접기/펼치기
+      el.btnToggleLog.addEventListener('click', () => {
+        el.logBody.classList.toggle('hidden');
+      });
+
+      // 엑셀 다운로드 & 샘플 체험 & 안내 모달
+      el.btnDownloadExcel.addEventListener('click', exportToExcel);
+      el.btnSampleDemo.addEventListener('click', loadSampleDemoData);
+
+      el.btnGuideModal.addEventListener('click', () => el.guideModal.classList.remove('hidden'));
+      el.btnCloseGuide.addEventListener('click', () => el.guideModal.classList.add('hidden'));
+      el.btnCloseGuideBottom.addEventListener('click', () => el.guideModal.classList.add('hidden'));
+      el.guideModal.addEventListener('click', (e) => {
+        if (e.target === el.guideModal) el.guideModal.classList.add('hidden');
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', initEvents);
+  </script>
+</body>
+</html>
